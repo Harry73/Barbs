@@ -35,7 +35,7 @@ async function cleanup() {
 }
 
 /** No defenses, plenty of health and resources, so damage comes through exactly. */
-const DEFENSELESS = { ac: 0, evasion: 0, magicResist: 0, conditionResist: 0 };
+const DEFENSELESS = { ac: 0, evasion: 0, magicResist: 0, conditionResist: 0, critChance: 0 };
 
 async function makeActor(name, type, extra = {}) {
     const actor = await Actor.create({
@@ -45,6 +45,8 @@ async function makeActor(name, type, extra = {}) {
         system: { overrides: { ...DEFENSELESS, health: 1000, stamina: 1000, mana: 1000 } },
         ...extra,
     });
+    // Every attribute at 0 rather than a fresh character's -10, so limits (buffs, concentration) are ordinary.
+    await actor.update(Object.fromEntries(Object.keys(actor.system.attributes).map((k) => [`system.attributes.${k}.value`, 0])));
     // Resources start at their (new) maximum.
     await actor.update({ "system.resources.health.value": 1000, "system.resources.stamina.value": 1000, "system.resources.mana.value": 1000 });
     return actor;
@@ -225,6 +227,260 @@ test("A bonus that reads @target works on Apply", async ({ caster, enemy1, token
     equal(before - health(enemy1), hits.reduce((a, h) => a + sum(h), 0) + enemy1.system.derived.level + 3, "damage including the +(level + 3) fire");
 });
 
+/* ---------- Gear, ammo, buttons, blocks, zones, triggers, combat ---------- */
+
+async function equip(actor, name, slot, system = {}, modifiers = [], triggers = []) {
+    const [item] = await actor.createEmbeddedDocuments("Item", [{ name, type: "equipment", system: { slot, equipped: true, ...system } }]);
+    if (modifiers.length || triggers.length) {
+        await item.createEmbeddedDocuments("ActiveEffect", [{ name, transfer: true, system: {
+            modifiers: modifiers.map((m) => ({ rollType: "all", damageType: "all", weapon: "", onCrit: false, conditions: "", key: "", ...m })),
+            triggers: triggers.map((t) => ({ conditions: "", chance: 0, oncePer: "", consume: false, check: "", value: "", type: "", effect: "", effectData: null, label: "", actionType: "major", ...t })),
+        } }]);
+    }
+    return item;
+}
+const weaponSys = (category, damage = "10") => ({ weapon: { category, damage, damageType: "physical", scaling: "none", critChance: 0, critModifier: 100 } });
+const totalOf = (card) => card.getFlag("barbs", "card").damage.hits.reduce((a, h) => a + sum(h), 0);
+const stamina = (a) => a.system.derived.resources.stamina.value;
+
+test("pools: another character's buff multiplies with your gear", async ({ caster, enemy2, tokens }) => {
+    await equip(caster, "Ring", "ring", {}, [{ type: "multiplier", value: "20" }]);
+    const bow = await equip(caster, "Bow", "mainHand", weaponSys("bow"));
+    await caster.createEmbeddedDocuments("ActiveEffect", [{ name: "Ally's War Cry", flags: { barbs: { casterUuid: enemy2.uuid } }, system: { category: "buff", modifiers: [{ type: "multiplier", rollType: "all", damageType: "all", weapon: "", value: "50", onCrit: false, conditions: "", key: "" }] } }]);
+    target(tokens.enemy1);
+    const t0 = Date.now();
+    await caster.weaponAttack(bow);
+    const card = await latestCard("Bow", t0);
+    equal(totalOf(card), 18, "10 × 1.2 (self) × 1.5 (ally)");
+});
+
+test("a shield's on-hit trigger only fires on shield attacks", async ({ caster, tokens }) => {
+    const shield = await equip(caster, "Bolster", "offhand", weaponSys("shield", "5"), [], [{ event: "hit", action: "restore", value: "5", type: "stamina" }]);
+    const bow = await equip(caster, "Bow", "mainHand", weaponSys("bow"));
+    await caster.update({ "system.resources.stamina.value": 900 });
+    target(tokens.enemy1);
+    let t0 = Date.now();
+    await caster.weaponAttack(bow);
+    let card = await latestCard("Bow", t0);
+    await click(card, "applyAll");
+    await sleep(500);
+    equal(stamina(caster), 900, "stamina after a bow hit (no restore)");
+    t0 = Date.now();
+    await caster.weaponAttack(shield);
+    card = await latestCard("Bolster", t0);
+    await click(card, "applyAll");
+    await until(() => stamina(caster) === 905, "the restore", 5000).catch(() => {});
+    equal(stamina(caster), 905, "stamina after a shield hit (+5)");
+});
+
+test("stat bonus rows reach the character's stats", async ({ caster }) => {
+    await equip(caster, "Amulet", "neck", {}, [{ type: "stat", key: "system.stats.ac.bonus", value: "5" }, { type: "stat", key: "system.stats.evasion.bonus", value: "-5" }]);
+    equal(caster.system.derived.stats.ac.value, 5, "AC (0 base + 5)");
+    equal(caster.system.derived.stats.evasion.value, -5, "Evasion (0 base - 5)");
+});
+
+test("an on-hit template grant stacks up to its cap", async ({ caster, tokens }) => {
+    const bow = await equip(caster, "Fervor Bow", "mainHand", weaponSys("bow"), [], [{ event: "hit", action: "grant", effect: "Battle Fervor" }]);
+    await bow.createEmbeddedDocuments("ActiveEffect", [{ name: "Battle Fervor", transfer: false, flags: { barbs: { maxStacks: 2 } }, system: { template: true, category: "buff", modifiers: [{ type: "multiplier", rollType: "physical", damageType: "physical", weapon: "", value: "10", onCrit: false, conditions: "", key: "" }] } }]);
+    target(tokens.enemy1);
+    for (let i = 0; i < 3; i++) {
+        const t0 = Date.now();
+        await caster.weaponAttack(bow);
+        const card = await latestCard("Fervor Bow", t0);
+        await click(card, "applyAll");
+        await sleep(400);
+    }
+    equal(caster.effects.filter((e) => e.name === "Battle Fervor").length, 2, "Battle Fervor copies after 3 hits (cap 2)");
+    const t0 = Date.now();
+    await caster.weaponAttack(bow);
+    const card = await latestCard("Fervor Bow", t0);
+    equal(totalOf(card), 12, "4th attack total: 10 × (1 + 0.1 + 0.1), one pool");
+});
+
+test("damage over time ticks at the start of the bearer's turn", async ({ scene, caster, enemy1, tokens }) => {
+    await enemy1.createEmbeddedDocuments("ActiveEffect", [{ name: "Bleeding (5)", system: { category: "condition", modifiers: [{ type: "dot", rollType: "all", damageType: "physical", weapon: "", value: "5", onCrit: false, conditions: "", key: "" }] } }]);
+    const combat = await Combat.create({ scene: scene.id });
+    await combat.createEmbeddedDocuments("Combatant", [{ tokenId: tokens.caster.id, sceneId: scene.id, initiative: 20 }, { tokenId: tokens.enemy1.id, sceneId: scene.id, initiative: 10 }]);
+    await combat.startCombat();
+    const before = health(enemy1);
+    await combat.nextTurn();
+    await until(() => health(enemy1) < before, "the bleed tick", 6000).catch(() => {});
+    equal(before - health(enemy1), 5, "Enemy 1's health after its turn starts (bleed 5, no AC)");
+    await combat.delete();
+});
+
+test("a potion heals and is used up", async ({ caster }) => {
+    const potion = await equip(caster, "Healing Potion", "none", { quantity: 2, use: { enabled: true, target: "self", heal: "50", restoreResource: "", restore: "", consume: true, note: "" } });
+    await caster.update({ "system.resources.health.value": 900 });
+    await caster.useItem(potion);
+    await until(() => health(caster) === 950, "the heal", 5000).catch(() => {});
+    equal(health(caster), 950, "health after drinking (900 + 50)");
+    equal(potion.system.quantity, 1, "potions left");
+});
+
+
+test("a concentrating caster rolls to keep it when damaged", async ({ caster, enemy1, tokens }) => {
+    const item = await learn(caster, "Sentinel", "Grand Guardian");
+    await withChoices({ concentrate: true }, () => caster.useAbility(item));
+    equal(caster.effects.some((e) => e.getFlag("barbs", "concentration")), true, "concentrating");
+    const bow = await equip(enemy1, "Bow", "mainHand", weaponSys("bow", "20"));
+    target(tokens.caster);
+    const t0 = Date.now();
+    await enemy1.weaponAttack(bow);
+    await click(await latestCard("Bow", t0), "applyAll");
+    await sleep(1000);
+    const check = game.messages.contents.filter((m) => m.timestamp >= t0 && /Concentration check/.test(m.flavor ?? "")).at(-1);
+    equal(!!check, true, "a concentration check was rolled");
+    equal(check?.flavor?.match(/DC (\d+)/)?.[1], "40", "check vs DC 40 (twice the 20 damage)");
+});
+
+const bowSystem = (damage = "10") => ({ weapon: { category: "bow", damage, damageType: "physical", scaling: "none", critChance: 0, critModifier: 100 } });
+async function attackWith(caster, weapon, after) {
+    await caster.weaponAttack(weapon);
+    return latestCard(weapon.name, after);
+}
+const pools = (card) => JSON.stringify(card.getFlag("barbs", "card").damage.multipliers);
+
+test("gear scope: ring vs held bow", async ({ caster, tokens }) => {
+    await equip(caster, "Ring of Power", "ring", {}, [{ type: "multiplier", value: "20" }]);
+    const bow = await equip(caster, "Test Bow", "mainHand", bowSystem("10"), [{ type: "multiplier", value: "50" }]);
+    target(tokens.enemy1);
+    let t0 = Date.now();
+    let card = await attackWith(caster, bow, t0);
+    equal(totalOf(card), 17, "bow attack total (10 × (1 + 0.2 + 0.5), one pool)");
+    // A spell while the bow is held: the bow's mods apply to non-physical rolls while held.
+    const spell = await learn(caster, "Aeromancer", "Wind Slash");
+    t0 = Date.now();
+    await withChoices({}, () => caster.useAbility(spell));
+    card = await latestCard("Wind Slash", t0);
+    // Unequip the bow: the spell only gets the ring.
+    await bow.update({ "system.equipped": false });
+    t0 = Date.now();
+    await withChoices({}, () => caster.useAbility(spell));
+    card = await latestCard("Wind Slash", t0);
+    // An offhand dagger's bonus shouldn't ride on a main-hand attack.
+    await bow.update({ "system.equipped": true });
+    await equip(caster, "Offhand Dagger", "offhand", { weapon: { category: "shortblade", damage: "1", damageType: "physical", scaling: "none", critChance: 0, critModifier: 100 } }, [{ type: "multiplier", value: "100" }]);
+    t0 = Date.now();
+    card = await attackWith(caster, bow, t0);
+    equal(totalOf(card), 17, "main-hand bow attack total with an offhand dagger's +100% (should still be 17)");
+});
+
+test("ammo: arrows add fire, get used, come back on undo", async ({ caster, tokens }) => {
+    const bow = await equip(caster, "Test Bow", "mainHand", bowSystem("10"));
+    const arrows = await equip(caster, "Fire Arrows", "none", { ammo: true, quantity: 5 }, [{ type: "damage", damageType: "fire", value: "5" }]);
+    target(tokens.enemy1);
+    const t0 = Date.now();
+    const card = await attackWith(caster, bow, t0);
+    equal(card.getFlag("barbs", "card").damage.hits[0], { physical: 10, fire: 5 }, "hit");
+    equal(arrows.system.quantity, 4, "arrows left");
+    await click(card, "undo");
+    await until(() => arrows.system.quantity === 5, "the arrow to come back", 5000).catch(() => {});
+    equal(arrows.system.quantity, 5, "arrows after undo");
+    // A melee weapon doesn't fire them.
+    await bow.update({ "system.equipped": false });
+    const sword = await equip(caster, "Test Sword", "mainHand", { weapon: { category: "longblade", damage: "10", damageType: "physical", scaling: "none", critChance: 0, critModifier: 100 } });
+    const t1 = Date.now();
+    const melee = await attackWith(caster, sword, t1);
+    equal(melee.getFlag("barbs", "card").damage.hits[0], { physical: 10 }, "sword hit (no arrow)");
+    equal(arrows.system.quantity, 5, "arrows after the sword attack");
+});
+
+test("Analytical Shooter: Keep aiming on the Actions tab, then shoot", async ({ caster, tokens }) => {
+    const bow = await equip(caster, "Test Bow", "mainHand", bowSystem("10"));
+    const item = await learn(caster, "Sniper", "Analytical Shooter");
+    let t0 = Date.now();
+    await withChoices({ concentrate: true }, () => caster.useAbility(item));
+    const buffs = () => caster.effects.filter((e) => e.name.startsWith("Analytical Shooter"));
+    equal(buffs().length, 1, "effects named Analytical Shooter");
+    equal(!!buffs()[0]?.getFlag("barbs", "concentration"), true, "is it the Concentrating effect");
+    const sheet = caster.sheet;
+    await sheet.render({ force: true, tab: "actions" });
+    await until(() => sheet.element?.querySelector('[data-action="useEffectAction"]'), "the Keep aiming button");
+    for (let i = 0; i < 2; i++) {
+        const button = sheet.element.querySelector('[data-action="useEffectAction"]');
+        button.click();
+        await until(() => (buffs()[0]?.getFlag("barbs", "stacks") ?? 0) === i + 1, `stack ${i + 1}`);
+        await sleep(300);
+    }
+    equal(buffs()[0]?.getFlag("barbs", "stacks"), 2, "stacks after two Keep aiming");
+    await sheet.close();
+    target(tokens.enemy1);
+    t0 = Date.now();
+    const card = await attackWith(caster, bow, t0);
+    const crit = card.content.match(/Crit \((\d+)%/)?.[1];
+    equal(Number(crit), 40, "crit chance on the shot (20 + 2 × 10)");
+    await sleep(500);
+    equal(buffs().length, 0, "buff gone after the shot");
+    equal(caster.effects.filter((e) => e.getFlag("barbs", "concentration")).length, 0, "concentration over");
+});
+
+test("a block absorbs an incoming attack and is used up", async ({ caster, enemy1, tokens }) => {
+    const intercept = await learn(caster, "Soldier", "Intercept");
+    await withChoices({}, () => caster.useAbility(intercept));
+    const blocks = () => caster.effects.filter((e) => (e.system.block ?? 0) > 0);
+    equal(blocks().length, 1, "blocks on the caster");
+    const shot = await learn(enemy1, "Sniper", "Bola Shot");
+    target(tokens.caster);
+    const t0 = Date.now();
+    await withChoices({ spotting: false }, () => enemy1.useAbility(shot));
+    const card = await latestCard("Bola Shot", t0);
+    const before = health(caster);
+    await click(card, "applyAll");
+    await sleep(800);
+    equal(before - health(caster), 0, "damage taken through a 100% block");
+    equal(blocks().length, 0, "blocks left");
+});
+
+test("undo on a damage message restores health", async ({ caster, enemy1, tokens }) => {
+    const bow = await equip(caster, "Test Bow", "mainHand", bowSystem("10"));
+    target(tokens.enemy1);
+    const t0 = Date.now();
+    const card = await attackWith(caster, bow, t0);
+    const before = health(enemy1);
+    await click(card, "applyAll");
+    await until(() => health(enemy1) < before, "damage");
+    const damageMsg = game.messages.contents.filter((m) => m.timestamp >= t0 && m.getFlag("barbs", "undo")?.actorUuid === enemy1.uuid).at(-1);
+    await click(damageMsg, "undo");
+    await until(() => health(enemy1) === before, "health back", 5000).catch(() => {});
+    equal(health(enemy1), before, "health after undoing the damage");
+});
+
+test("Smokescreen: inside-only condition comes off when they leave, and when the zone ends", async ({ caster, enemy1, enemy2, tokens, scene }) => {
+    const smoke = await learn(caster, "Thief", "Smokescreen");
+    // Place the 35 ft square on Enemy 1 (it covers Enemy 2 too, 15 ft away).
+    const original = canvas.regions.placeRegion;
+    canvas.regions.placeRegion = async (data) => {
+        const shape = { ...data.shapes[0], x: tokens.enemy1.center.x, y: tokens.enemy1.center.y };
+        return { shapes: [shape], polygonTree: { testPoint: () => true }, toObject: () => ({ ...foundry.utils.deepClone(data), shapes: [shape] }) };
+    };
+    try {
+        await withChoices({}, () => caster.useAbility(smoke));
+    } finally {
+        canvas.regions.placeRegion = original;
+    }
+    await until(() => scene.regions.size > 0, "the smoke region");
+    equal(scene.regions.size, 1, "regions on the scene");
+    // Tokens already inside don't "enter"; walk Enemy 1 out and back in.
+    const smoked = (a) => a.effects.some((e) => e.name === "Smokescreen");
+    await tokens.enemy1.document.update({ x: 1600, y: 600 }, { animate: false });
+    await sleep(500);
+    await tokens.enemy1.document.update({ x: 500, y: 600 }, { animate: false });
+    await until(() => smoked(enemy1), "Smokescreen on Enemy 1 after walking in", 5000).catch(() => {});
+    equal(smoked(enemy1), true, "Enemy 1 smoked after walking in");
+    await tokens.enemy1.document.update({ x: 1600, y: 600 }, { animate: false });
+    await sleep(800);
+    equal(smoked(enemy1), false, "Enemy 1 smoked after walking out");
+    await tokens.enemy1.document.update({ x: 500, y: 600 }, { animate: false });
+    await until(() => smoked(enemy1), "Smokescreen again", 5000).catch(() => {});
+    const zoneEffect = caster.effects.find((e) => e.name.startsWith("Zone:"));
+    equal(!!zoneEffect, true, "caster has the Zone: effect");
+    await zoneEffect?.delete();
+    await sleep(1000);
+    equal(scene.regions.size, 0, "regions after the zone ends");
+    equal(smoked(enemy1), false, "Enemy 1 smoked after the zone ends");
+});
+
 /* ---------- Runner ---------- */
 
 async function runTests(filter) {
@@ -238,7 +494,9 @@ async function runTests(filter) {
             await t.fn(fx);
             results.push({ name: t.name, ok: true, ms: Date.now() - start });
         } catch (err) {
-            results.push({ name: t.name, ok: false, error: String(err?.stack ?? err).split("\n").slice(0, 4).join("\n"), ms: Date.now() - start });
+            // The sweep's report is long; everything else just needs the top of its stack.
+            const text = String(err?.stack ?? err);
+            results.push({ name: t.name, ok: false, error: t.name === "sweep" ? text.split("\n    at ")[0] : text.split("\n").slice(0, 6).join("\n"), ms: Date.now() - start });
         } finally {
             // Let floating damage numbers finish animating: deleting their tokens mid-animation throws in core.
             await sleep(1500);

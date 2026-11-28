@@ -42,7 +42,7 @@ npm install
 npm run build      # code + compendium packs into dist/
 npm run link       # once: symlink dist/ to Foundry's systems/barbs
 npm run watch      # rebuild code/templates on change (then F5 in Foundry)
-npm run live       # live tests in a real Foundry client (see below)
+npm run live       # live tests in a real Foundry client (see below); add -- --sweep to cast every ability
 npm run typecheck
 npm run smoke      # model math + validates every compendium entry
 npm run todo       # lists abilities and passives with no automation entry yet
@@ -414,3 +414,8 @@ caster and two enemies with no defenses (so damage is exact), learns abilities f
 dialog answered for it (`withChoices`), clicks card buttons, and checks health and effects. Aiming is driven by stubbing
 `canvas.regions.placeRegion` to point at chosen tokens. Scenes and actors the tests make are deleted afterwards; their
 chat messages are kept, to look at. Since `dist` is linked into Foundry, the page always runs the current build.
+
+`npm run live -- --sweep [Class/]` casts every automated ability (or one class's) on a scratch scene with its default
+choices, aimed at the enemies, clicks everything its cards offer, undoes the cast, and lists the abilities that hit
+error notifications, console errors, throws, timeouts, or an undo that didn't restore resources (`scripts/live/
+sweep.js`). It takes a few minutes for the whole catalog.

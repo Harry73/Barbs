@@ -3,7 +3,9 @@
  * sockets, the canvas). Logs into the running world as its GM, runs scripts/live/tests.js in the page, and prints
  * the results. Scenes and actors the tests make are deleted afterwards; their chat messages are kept to look at.
  *
- * Usage: node scripts/live.ts [filter]   (Foundry running with a Barbs world; FOUNDRY_URL, FOUNDRY_USER to override)
+ * Usage: node scripts/live.ts [filter]            the tests (whose names contain filter)
+ *        node scripts/live.ts --sweep [Class/]  cast every automated ability (in a class) and report problems
+ * Needs Foundry running with a Barbs world; FOUNDRY_URL, FOUNDRY_USER, FOUNDRY_PASSWORD to override.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -11,7 +13,13 @@ import { launch } from "./live/cdp.ts";
 
 const url = process.env.FOUNDRY_URL ?? "http://localhost:30000";
 const userName = process.env.FOUNDRY_USER ?? "Gamemaster";
-const filter = process.argv[2] ?? "";
+const args = process.argv.slice(2);
+// --sweep casts every automated ability (scripts/live/sweep.js); LIVE_SCRIPT runs any other file the same way. Either
+// runs after the test helpers, in place of the tests.
+const sweep = args.includes("--sweep");
+const filter = args.find((a) => !a.startsWith("--")) ?? "";
+const extraScript = sweep ? path.join(import.meta.dirname, "live", "sweep.js") : process.env.LIVE_SCRIPT;
+if (sweep && filter) process.env.SWEEP_ONLY = filter;
 
 const status = await fetch(`${url}/api/status`).then((r) => r.json()).catch(() => null);
 if (!status?.active || status.system !== "barbs") {
@@ -58,9 +66,12 @@ try {
     const who = await page.evaluate<string>(`game.user.name + " (" + (game.user.isGM ? "GM" : "player") + "), world " + game.world.id + ", Barbs " + game.system.version`);
     console.log(`Logged in as ${who}.`);
 
-    const tests = fs.readFileSync(path.join(import.meta.dirname, "live", "tests.js"), "utf8");
+    const tests =
+        fs.readFileSync(path.join(import.meta.dirname, "live", "tests.js"), "utf8") +
+        (extraScript ? `\ntests.length = 0;\nwindow.SWEEP_ONLY = ${JSON.stringify(process.env.SWEEP_ONLY ?? "")};\n${fs.readFileSync(extraScript, "utf8")}` : "");
     const results = await page.evaluate<{ name: string; ok: boolean; error?: string; ms: number }[]>(
-        `(async () => { ${tests}\n return await runTests(${JSON.stringify(filter)}); })()`,
+        // The sweep's filter picks abilities (SWEEP_ONLY), not tests.
+        `(async () => { ${tests}\n return await runTests(${JSON.stringify(sweep ? "" : filter)}); })()`,
         10 * 60000,
     );
     for (const r of results) {
