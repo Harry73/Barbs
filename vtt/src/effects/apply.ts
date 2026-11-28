@@ -336,6 +336,9 @@ export async function applyDamageToActor(
     const notes0: string[] = [...extraNotes];
 
     // An attack (not a drain or DoT) uses up the strongest block on the target, unless it turns out unblockable.
+    // A block only reduces damage: the attack still counts as a hit, so the card's conditions and on-hit statuses
+    // apply even through a full block. TODO: double-check with the rulebook author that a fully blocked attack still
+    // inflicts its conditions (our reading is that it does).
     const baseScale = scale;
     let blockNote = "";
     const blockUndo: RemovedEffect[] = [];

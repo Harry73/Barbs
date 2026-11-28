@@ -588,6 +588,9 @@ async function applyAll(flags: CardFlags, targets: Target[], { redirected = fals
     for (const target of targets) {
         const landed = flags.damage ? await damageTarget(flags, target, { redirected, skipEvasion: skipRolls }) : true;
         if (!landed && flags.chain) break;
+        // TODO: double-check with the rulebook author whether conditions still apply when the attack is evaded. Here a
+        // target that dodges every hit gets none of the card's conditions; if they do apply, Condition Resist would be
+        // the only defense against them, which is the argument for it.
         if (!landed) continue;
         if (effects) for (const spec of effects.specs) await applyTargetEffect(flags, target, spec, effects.ctx, skipRolls, redirected);
         for (const data of flags.extraEffects ?? []) {

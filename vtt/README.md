@@ -133,7 +133,8 @@ Resist (lowered by the attack's "reduce CR", raised by CR against that condition
 
 A card has one **Apply** button: for each target, it applies the damage (rolling Evasion), then, only if at least one
 hit landed, everything the card inflicts: its conditions and buffs, passives' extra effects, and on-hit statuses (each
-condition rolling Condition Resist). A target who dodges gets nothing. A card with no damage applies its effects to
+condition rolling Condition Resist). A target who dodges gets nothing (to double-check: conditions may apply even then), while a block only reduces damage,
+so a fully blocked attack still inflicts its conditions (also to double-check). A card with no damage applies its effects to
 every target. Shift-click skips the Evasion and Condition Resist rolls. Effects meant for one side (Buffeting Storm's
 ally buff and enemy slow) go only to that side, by token disposition. "Half damage to the enemy behind" attacks
 (Piercing Blow, Dual Shield Strike) scale by target order: target the main enemy first. Old cards' separate damage,
