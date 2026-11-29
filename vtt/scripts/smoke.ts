@@ -246,6 +246,14 @@ try {
         assert.equal(fx.stackCount({ flags: { barbs: { stacks: 4 } } }), 1, "a counter (Analytical Shooter) doesn't multiply");
     }
 
+    // Class files combine into one table; a key defined in two of them is an error, not a silent overwrite.
+    {
+        // Through the catalog, as the system loads it (a class file reaches the catalog again via power-spike.ts).
+        await vite.ssrLoadModule("/src/abilities/catalog.ts");
+        const { combine } = await vite.ssrLoadModule("/src/abilities/classes/index.ts");
+        assert.throws(() => combine([{ "A/B": {} }, { "A/B": {} }]), /defined twice/);
+    }
+
     // The effect editor's Conditions/Value autocomplete: drills down by segment, finds by substring, and offers every
     // fact the roll code actually produces (so a new fact can't go unsuggested).
     {

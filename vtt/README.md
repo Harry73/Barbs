@@ -14,7 +14,8 @@ src/                TypeScript sources, bundled by Vite into dist/barbs.mjs
   config.ts         Rules data: attributes, stat formulas, skill ranks, statuses, modifier kinds
   data/             TypeDataModels for actors, items, and ActiveEffects
   documents/        Actor document class (rolls, rests)
-  abilities/        Ability automation: catalog.ts (per-ability entries), use.ts (executor)
+  abilities/        Ability automation: classes/<class>.ts (per-ability entries, one file per class), catalog.ts
+                    (the combined table), use.ts (executor)
   rolls/attack.ts   Attack/heal roll builder (the old Roll20 `Roll` object)
   rules/            Pure rules math (damage, crits, reduction, death) with no Foundry deps
   effects/apply.ts  Applying damage, healing, and effects to a target

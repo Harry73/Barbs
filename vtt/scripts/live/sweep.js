@@ -1,7 +1,7 @@
 // The catalog sweep (npm run live -- --sweep [Class/]): cast every automated ability on one scratch scene with its
 // default choices, aimed at the enemies, click everything its cards offer, undo the cast, and report anything that
 // went wrong: error notifications, console errors, unhandled rejections, throws, timeouts, and undo not restoring
-// resources. Warnings are reported too; "holding no weapon" is expected (the caster is unarmed).
+// resources. Warnings are reported too; "holding no weapon" and Power Spike's "target..." are expected.
 test("sweep", async (fx) => {
     const { caster, enemy1, enemy2, tokens, scene } = fx;
     const report = [];
@@ -147,7 +147,8 @@ test("sweep", async (fx) => {
         await reset().catch(() => {});
     }
     const bad = report
-        .map((r) => ({ ...r, issues: r.issues.filter((i) => !/holding no weapon/.test(i)) }))
+        // Expected with an unarmed caster and nobody targeted: no weapon, and Power Spike with no buff to empower.
+        .map((r) => ({ ...r, issues: r.issues.filter((i) => !/holding no weapon|Power Spike: (target the one|.* has no buff)/.test(i)) }))
         .filter((r) => r.issues.length);
     if (bad.length) {
         throw new Error(

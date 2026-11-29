@@ -67,7 +67,7 @@ Reloading in Foundry: code → F5; CSS → hard refresh (Ctrl/Cmd+Shift+R); `sys
 
 ## Architecture in one screen
 
-- **Abilities**: `src/abilities/classes/*.ts` hold `ABILITY_AUTOMATION["Class/Ability"]` (key spelled exactly as in
+- **Abilities**: `src/abilities/classes/<class>.ts` (one file per class, e.g. `vastwood-knight.ts`; shared helpers in `classes/shared.ts`; `classes/index.ts` combines them and throws on a duplicate key) hold `ABILITY_AUTOMATION["Class/Ability"]` (key spelled exactly as in
   `rulebook/abilities.json`). An entry declares `choices`, `cost`, `area` (with `zone`s), `shots`, `attack`, `heal`,
   `self`/`target` effect specs, `notes`... Helpers in `src/abilities/helpers.ts` (`strike`, `spell`, `line`, `status`,
   `blockSpec`, `action`, `spend`, `remind`). `src/abilities/use.ts` runs a cast: choices → aim → cost → self effects →
