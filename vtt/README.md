@@ -169,14 +169,24 @@ Adding a character's first ability in a class also adds that class's passive (fr
 are listed on the Abilities tab, and their controls are on the Actions tab, with whatever their automation tracks (`src/passives/catalog.ts`, keyed `"Class/Passive"`):
 
 - **Resources** (Spotting, Ki, Hunter stacks, banked Healing Mana) with +/- controls; some gain each turn or reset at the
-  end of combat or on a long rest. Ability dialogs can spend them (`choice.resource`), and costs can be paid in them.
-- **States** (Thief stance, Aquamancer tide, Vastwood Sovereignty) that ability dialogs default to, and that can
-  carry effects (Run Stance's +20 speed).
-- **Actions** (Spot target, Psionic autoattack, spend a Hunter stack to heal).
+  end of combat or on a short or long rest (a long rest counts as a short one too). Ability dialogs can spend them (`choice.resource`), and costs can be paid in them.
+- **States** (Thief stance, Aquamancer tide) that ability dialogs default to, and that can carry effects (Run
+  Stance's +20 speed).
+- **Actions** (Spot target, Psionic autoattack, spend a Hunter stack to heal, activate Vastwood Sovereignty).
 - **Hooks** into rolls (Warleader, Assassinate, Spotter, Stress Headache), ability dialogs (Winds of War, Frostbite),
   after-use reactions (Ritual Dagger, Guiding Light), and extra card buttons (Reduce to Ashes).
 - **Monk mastery**: each monk passive raises dU (d4 → d6 → ... → d20) and base combo chance; abilities tagged "combo"
   roll combo on their card.
+
+**Vastwood Sovereignty** (`src/passives/sovereignty.ts`, `src/chat/reroll.ts`): "Activate" on the Actions tab (a Major
+Action, once per short rest) puts a "Vastwood Sovereignty" effect on the knight for an hour; the forest/court part,
+where it's simply on, is left to the table. While it's on, abilities' damage dice are one size bigger (the monk dice
+ladder, up to d20), skill check modifiers count as 0 if negative and 50% more if positive, and the Vastwood Knight
+abilities' "half cost" choices default to ticked. Rerolls: right-click your attack card or skill check in chat and
+pick **Reroll dice**. It lists the roll's dice; each one you tick is rolled again and the higher result kept, once per
+die. A card is drawn again with the new damage (cards keep what they were drawn from in `flags.barbs.render` for
+this), so Apply uses it; a skill check gets its new total and success or failure. Only damage and healing dice and a
+skill check's d100 are offered, where higher is always better.
 
 ## Summons
 

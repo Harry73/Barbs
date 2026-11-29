@@ -7,7 +7,7 @@ import { PASSIVE_AUTOMATION } from "./catalog.ts";
 import type { PassiveAutomation, PassiveDelta, PassiveHandle, PassiveResource } from "./types.ts";
 
 /** Monk mastery tiers: dU die size and base combo chance by number of mastery-raising passives. */
-const MONK_DICE = [4, 6, 8, 10, 12, 20];
+export const MONK_DICE = [4, 6, 8, 10, 12, 20];
 const MONK_COMBO = [0, 10, 20, 30, 35, 40];
 
 export function passiveKey(className: string, passiveName: string): string {
@@ -102,8 +102,22 @@ export function baseComboChance(actor: Actor.Implementation | null): number {
  */
 let warnedStaleManifest = false;
 
+/** Passives being granted right now, by actor and class, so two calls at once don't both grant one. */
+const granting = new Set<string>();
+
 export async function ensurePassive(actor: Actor.Implementation, className: string): Promise<void> {
     if (!className) return;
+    const key = `${actor.uuid}|${className}`;
+    if (granting.has(key)) return;
+    granting.add(key);
+    try {
+        await grantPassive(actor, className);
+    } finally {
+        granting.delete(key);
+    }
+}
+
+async function grantPassive(actor: Actor.Implementation, className: string): Promise<void> {
     // The server only learns new document types at startup; after a system update that adds one, it rejects them
     // until Foundry is restarted.
     if (!(game.documentTypes?.Item ?? []).includes("passive")) {
@@ -115,11 +129,12 @@ export async function ensurePassive(actor: Actor.Implementation, className: stri
         }
         return;
     }
-    const has = actor.items.some((i) => i.type === "passive" && (i.system as unknown as PassiveModel).className === className);
-    if (has) return;
+    const has = () => actor.items.some((i) => i.type === "passive" && (i.system as unknown as PassiveModel).className === className);
+    if (has()) return;
     const pack = game.packs?.get(`${SYSTEM_ID}.classes`);
     if (!pack) return;
     const index = await pack.getIndex({ fields: ["system.passive"] as never });
+    if (has()) return;
     const entry = [...index].find((e) => e.name === className) as { system?: { passive?: { name: string; description: string } } } | undefined;
     const passive = entry?.system?.passive;
     if (!passive?.name) return;
@@ -192,8 +207,8 @@ export function registerPassiveGranting(): void {
 /*  Resets                                      */
 /* -------------------------------------------- */
 
-/** Reset resources marked for a trigger ("combatEnd", "longRest") to 0. */
-export async function resetResources(actor: Actor.Implementation, trigger: "combatEnd" | "longRest"): Promise<void> {
+/** Reset resources marked for a trigger ("combatEnd", "shortRest", "longRest") to 0. */
+export async function resetResources(actor: Actor.Implementation, trigger: "combatEnd" | "shortRest" | "longRest"): Promise<void> {
     for (const { handle: p, automation } of activePassives(actor)) {
         const updates: Record<string, number> = {};
         for (const r of automation.resources ?? []) {

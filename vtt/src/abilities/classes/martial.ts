@@ -48,7 +48,7 @@ function bestOfTwo(dice: number, faces: number): string {
 const SPOTTING = { ...count("spotting", "Spotting stacks to expend"), resource: "spotting" };
 const HUNTER = (label: string) => ({ ...yesNo("stacks", label), resource: "hunter", amount: 2 });
 const STANCE = (options: Record<string, string>) => ({ ...pick("stance", "Stance", options), state: "stance" });
-const SOVEREIGNTY = { ...yesNo("sovereignty", "Vastwood Sovereignty active (half cost)"), state: "active" };
+const SOVEREIGNTY = { ...yesNo("sovereignty", "Vastwood Sovereignty active (half cost)"), whileEffect: "Vastwood Sovereignty" };
 
 export const MARTIAL: Record<string, AbilityAutomation> = {
     /* ---------- Arcane Archer ---------- */

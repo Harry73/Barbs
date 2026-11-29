@@ -374,6 +374,23 @@
   opacity: 0.7;
 }
 
+/* Vastwood Sovereignty's reroll picker: the dice of each roll in a row. */
+.barbs-reroll-dialog .barbs-dice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0.25rem 0;
+}
+.barbs-reroll-dialog .barbs-die {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  white-space: nowrap;
+}
+.barbs-reroll-dialog .barbs-die.rerolled {
+  opacity: 0.5;
+}
+
 /* ---------- Item sheets ---------- */
 
 /* The header stays put and the details scroll, so nothing ends up below the bottom of the window. */

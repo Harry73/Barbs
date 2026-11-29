@@ -238,6 +238,23 @@ export async function postCard(
     undo?: UndoRecord,
     { targets: explicitTargets }: { targets?: string[] } = {},
 ) {
+    const html = await cardHtml(content, flags, undo);
+    const targets =
+        explicitTargets ?? [...(game.user?.targets ?? [])].map((t) => t.document.uuid).filter((u): u is string => !!u);
+    // What the card was drawn from, so it can be drawn again after a change (Vastwood Sovereignty's rerolls). Rolls
+    // are stored by their place in the message's rolls.
+    const rolls = [...(content.result?.rolls ?? [])];
+    const render = packRolls(content, rolls);
+    await ChatMessage.create({
+        speaker: ChatMessage.getSpeaker({ actor: actor as Actor.Stored }),
+        content: html,
+        rolls,
+        flags: { [SYSTEM_ID]: { card: { ...flags, targets } satisfies CardFlags, render, ...(undo ? { undo } : {}) } },
+    } as never);
+}
+
+/** The card's HTML, from what it shows and its flags. */
+export async function cardHtml(content: CardContent, flags: Omit<CardFlags, "targets">, undo?: UndoRecord): Promise<string> {
     const result = content.result ?? null;
     const scales = scalePairs(flags).map(([, scale]) => scale);
 
@@ -284,15 +301,34 @@ export async function postCard(
         statuses: (flags.statuses ?? []).map((s, index) => ({ ...s, index })),
         combo: result?.combo ? { ...result.combo, total: result.combo.roll.total, tooltip: await result.combo.roll.getTooltip() } : null,
     });
+    return html;
+}
 
-    const targets =
-        explicitTargets ?? [...(game.user?.targets ?? [])].map((t) => t.document.uuid).filter((u): u is string => !!u);
-    await ChatMessage.create({
-        speaker: ChatMessage.getSpeaker({ actor: actor as Actor.Stored }),
-        content: html,
-        rolls: result?.rolls ?? [],
-        flags: { [SYSTEM_ID]: { card: { ...flags, targets } satisfies CardFlags, ...(undo ? { undo } : {}) } },
-    } as never);
+/**
+ * A value made storable: Rolls become `{ __roll: <index in rolls> }` (added to `rolls` if they aren't there), Maps
+ * become `{ __map: entries }`. unpackRolls reverses it.
+ */
+export function packRolls(value: unknown, rolls: Roll[]): unknown {
+    if (value instanceof Roll) {
+        let index = rolls.indexOf(value);
+        if (index < 0) index = rolls.push(value) - 1;
+        return { __roll: index };
+    }
+    if (value instanceof Map) return { __map: [...value].map(([k, v]) => [k, packRolls(v, rolls)]) };
+    if (Array.isArray(value)) return value.map((v) => packRolls(v, rolls));
+    if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, packRolls(v, rolls)]));
+    return value;
+}
+
+export function unpackRolls(value: unknown, rolls: Roll[]): unknown {
+    if (Array.isArray(value)) return value.map((v) => unpackRolls(v, rolls));
+    if (value && typeof value === "object") {
+        const o = value as Record<string, unknown>;
+        if (typeof o.__roll === "number") return rolls[o.__roll];
+        if (Array.isArray(o.__map)) return new Map((o.__map as [unknown, unknown][]).map(([k, v]) => [k, unpackRolls(v, rolls)]));
+        return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, unpackRolls(v, rolls)]));
+    }
+    return value;
 }
 
 /* -------------------------------------------- */

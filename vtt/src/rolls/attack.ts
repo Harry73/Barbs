@@ -12,7 +12,7 @@ import { actorData, actorOptions, distanceBetween, effectAppliesToAttack, rollOp
 import { evaluateNumber, usesTarget } from "../rules/formula.ts";
 import { ELEMENTS, RANGED_WEAPONS, STATUSES, type ModifierRollType, type RollType, type StatKey } from "../config.ts";
 import { snapshotEffect, type RemovedEffect } from "../chat/undo.ts";
-import { activePassives, adjustResource, baseComboChance, setResource, withMonkDie } from "../passives/index.ts";
+import { activePassives, adjustResource, baseComboChance, MONK_DICE, setResource, withMonkDie } from "../passives/index.ts";
 import type { PassiveDelta, RollInfo } from "../passives/types.ts";
 import { effectFormulaData, type BarbsEffectModel, type RollModifierData } from "../data/effect.ts";
 import type { CreatureModel } from "../data/actor/creature.ts";
@@ -780,7 +780,8 @@ export class AttackBuilder {
         for (const [type, terms] of this.#damage) this.#damage.set(type, terms.map((t) => withMonkDie(t, this.actor)));
 
         if (this.#upgradeDice) {
-            const next: Record<string, string> = { 4: "6", 6: "8", 8: "10", 10: "12", 12: "20", 20: "20" };
+            // The same ladder as monk dice (d4, d6, d8, d10, d12, d20), stopping at d20.
+            const next: Record<string, string> = Object.fromEntries(MONK_DICE.map((f, i) => [String(f), String(MONK_DICE[Math.min(i + 1, MONK_DICE.length - 1)])]));
             for (const [type, terms] of this.#damage) {
                 this.#damage.set(type, terms.map((t) => t.replace(/(\d*)d(\d+)/g, (_m, n, f) => `${n}d${next[f] ?? f}`)));
             }

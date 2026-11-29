@@ -9,7 +9,7 @@ export interface PassiveResource {
     label: string;
     max?: number;
     /** When it resets to 0. */
-    resetOn?: ("combatEnd" | "longRest")[];
+    resetOn?: ("combatEnd" | "shortRest" | "longRest")[];
     /** Gained at the start of each of the owner's turns in combat. */
     gainOnTurnStart?: number;
 }

@@ -942,6 +942,79 @@ test("effects panel: hovering an effect says what it does", async ({ caster, tok
     assert(!/@effect|end the concentration|Button:/.test(shotTip), `no formulas or bookkeeping lines: ${shotTip}`);
 });
 
+/** Answer the next dialog by ticking every checkbox in it (the reroll picker), then run fn. */
+async function tickingEverything(fn) {
+    const api = foundry.applications.api.DialogV2;
+    const original = api.input;
+    api.input = async (config) => {
+        const form = document.createElement("form");
+        form.innerHTML = config.content ?? "";
+        return Object.fromEntries([...form.querySelectorAll("input[type=checkbox][name]")].map((el) => [el.name, true]));
+    };
+    try {
+        return await fn();
+    } finally {
+        api.input = original;
+    }
+}
+async function contextMenu(message, label) {
+    const li = await until(() => ui.chat.element?.querySelector(`.message[data-message-id="${message.id}"]`), "the message in the chat log");
+    li.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 200, clientY: 200 }));
+    return until(() => [...document.querySelectorAll("#context-menu li")].find((e) => e.textContent.includes(label)), `the ${label} entry`, 3000).catch(() => null);
+}
+
+test("Vastwood Sovereignty: a Major Action for an hour, bigger dice, skill modifiers, and rerolls", async ({ caster, enemy1, tokens }) => {
+    await learn(caster, "Vastwood Knight", "Natural Precognition");
+    await until(() => caster.items.some((i) => i.type === "passive" && i.name === "Vastwood Sovereignty"), "the class passive");
+    equal(caster.items.filter((i) => i.type === "passive").length, 1, "one passive, not two");
+    const sheet = caster.sheet;
+    await sheet.render({ force: true, tab: "actions" });
+    const press = async () => {
+        (await until(() => sheet.element?.querySelector('[data-action="passiveAction"][data-key="activate"]'), "the Activate button")).click();
+        await sleep(600);
+    };
+    await press();
+    const sovereign = () => caster.effects.filter((e) => e.name === "Vastwood Sovereignty");
+    await until(() => sovereign().length === 1, "the Sovereignty effect");
+    equal(`${sovereign()[0]._source.duration.value} ${sovereign()[0]._source.duration.units}`, "1 hours", "for an hour");
+    await press();
+    equal(sovereign().length, 1, "only once per rest");
+    await sheet.close();
+
+    // Skill checks: the modifier (STR 4 here) is 50% bigger.
+    await caster.update({ "system.attributes.str.value": 4 });
+    let t0 = Date.now();
+    await caster.skillCheck("Athletics", { dc: 1 });
+    const check = await until(() => game.messages.contents.find((m) => m.timestamp >= t0 && m.getFlag("barbs", "skillCheck")), "the skill check");
+    const strTotal = caster.system.derived.attributes.str.total;
+    assert(check.rolls[0].formula.includes(`Vastwood Sovereignty: ${strTotal} → ${Math.floor(strTotal * 1.5)}`), `the modifier: ${check.rolls[0].formula}`);
+    const d100 = check.rolls[0].dice[0].results[0].result;
+    await tickingEverything(async () => (await contextMenu(check, "Reroll dice")).click());
+    await until(() => game.messages.get(check.id).rolls[0].dice[0].results[0].barbsRerolled, "the d100 rerolled");
+    const rerolled = game.messages.get(check.id);
+    assert(rerolled.rolls[0].dice[0].results[0].result >= d100, "kept the better");
+    assert(rerolled.flavor.includes("Vastwood Sovereignty reroll"), `says so: ${rerolled.flavor}`);
+    equal(await contextMenu(rerolled, "Reroll dice"), null, "each die only once");
+    document.querySelector("#context-menu")?.remove();
+
+    // An ability's damage dice are a size bigger, and rerolling them redraws the card with the new damage.
+    const slash = await learn(caster, "Aeromancer", "Wind Slash");
+    target(tokens.enemy1);
+    t0 = Date.now();
+    await withChoices({}, () => caster.useAbility(slash));
+    const card = await latestCard("Wind Slash", t0);
+    const part = () => game.messages.get(card.id).getFlag("barbs", "render").result.hits[0].parts[0];
+    assert(part().formula.includes("d10"), `6d8 became d10s: ${part().formula}`);
+    const before = sum(card.getFlag("barbs", "card").damage.hits[0]);
+    await tickingEverything(async () => (await contextMenu(card, "Reroll dice")).click());
+    await until(() => game.messages.get(card.id).content.includes("Vastwood Sovereignty reroll"), "the redrawn card");
+    const after = sum(game.messages.get(card.id).getFlag("barbs", "card").damage.hits[0]);
+    assert(after >= before, `no worse than before (${before} → ${after})`);
+    const hp = health(enemy1);
+    await click(game.messages.get(card.id), "applyAll");
+    await until(() => health(enemy1) === hp - after, `Apply deals the rerolled ${after} (dealt ${hp - health(enemy1)})`);
+});
+
 /* ---------- Runner ---------- */
 
 async function runTests(filter) {

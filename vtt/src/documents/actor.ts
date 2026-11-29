@@ -1,4 +1,4 @@
-import { SKILL_ATTRIBUTES, attributeKeyFromName, skillKey } from "../config.ts";
+import { SKILL_ATTRIBUTES, SYSTEM_ID, attributeKeyFromName, skillKey } from "../config.ts";
 import {
     ATTRIBUTES,
     RESOURCE_KEYS,
@@ -11,6 +11,12 @@ import type { CreatureModel } from "../data/actor/creature.ts";
 import type { SkillModel } from "../data/item/models.ts";
 import { esc } from "../chat/html.ts";
 import { chanceCameUp, chanceThreshold } from "../rules/damage-math.ts";
+
+/** "Athletics check (rank C) vs DC 60: success (Pain Tolerance)". `label` is already escaped. */
+export function skillCheckFlavor(label: string, total: number, dc?: number | null, note?: string | null): string {
+    const result = dc != null ? ` vs DC ${dc}: ${total >= dc ? "<strong>success</strong>" : "failure"}` : "";
+    return `${label}${result}${note ? ` (${esc(note)})` : ""}`;
+}
 
 export class BarbsActor extends Actor {
     /** The prepared creature data. Every Barbs actor type extends CreatureModel. */
@@ -78,19 +84,24 @@ export class BarbsActor extends Actor {
         // Gear can add to one skill ("+10 Stealth: Sneak"), on top of bonuses to every skill.
         const specific = d.skillBonuses?.[skillKey(item?.name ?? name)] ?? 0;
         const rank = skill ? ` + @rank[rank ${skill.rank}]` : "";
-        const roll = await new Roll(`1d100${rank} + @${attribute}[${attr.abbreviation}]${bonus}${specific ? " + @specific[gear]" : ""}`, {
-            ...this.getRollData(),
-            rank: skill?.rankBonus ?? 0,
-            specific,
-        }).evaluate();
+        const data = { ...this.getRollData(), rank: skill?.rankBonus ?? 0, specific };
+        let formula = `1d100${rank} + @${attribute}[${attr.abbreviation}]${bonus}${specific ? " + @specific[gear]" : ""}`;
+        // Vastwood Sovereignty: the whole modifier is ignored if negative and 50% bigger if positive.
+        const { hasSovereignty, sovereignModifier } = await import("../passives/sovereignty.ts");
+        if (hasSovereignty(this as unknown as Actor.Implementation)) {
+            const modifier = Number(Roll.safeEval(Roll.replaceFormulaData(formula.replace(/^1d100/, "0").replace(/\[[^\]]*\]/g, ""), data)));
+            formula = `1d100 + @sovereign[Vastwood Sovereignty: ${modifier} → ${sovereignModifier(modifier)}]`;
+            Object.assign(data, { sovereign: sovereignModifier(modifier) });
+        }
+        const roll = await new Roll(formula, data).evaluate();
+        const label = `${esc(item?.name ?? name)} check${skill ? ` (rank ${skill.rank})` : " (untrained)"}`;
         const passed = dc === undefined || (roll.total ?? 0) >= dc;
         await roll.toMessage({
             speaker: this.speaker,
-            flavor:
-                `${esc(item?.name ?? name)} check${skill ? ` (rank ${skill.rank})` : " (untrained)"}` +
-                (dc !== undefined ? ` vs DC ${dc}: ${passed ? "<strong>success</strong>" : "failure"}` : "") +
-                (flavor ? ` (${esc(flavor)})` : ""),
-        });
+            flavor: skillCheckFlavor(label, roll.total ?? 0, dc, flavor),
+            // What the flavor is made of, so a reroll (Vastwood Sovereignty) can say whether it passes now.
+            flags: { [SYSTEM_ID]: { skillCheck: { label, dc: dc ?? null, flavor: flavor ?? null } } },
+        } as never);
         return passed;
     }
 
@@ -164,10 +175,10 @@ export class BarbsActor extends Actor {
         }
         if (kind === "long") updates["system.downed.value"] = d.downed.max;
         await this.update(foundry.utils.expandObject(updates) as never);
-        if (kind === "long") {
-            const { resetResources } = await import("../passives/index.ts");
-            await resetResources(this as unknown as Actor.Implementation, "longRest");
-        }
+        // A long rest is a short rest too, for "once per short rest".
+        const { resetResources } = await import("../passives/index.ts");
+        await resetResources(this as unknown as Actor.Implementation, "shortRest");
+        if (kind === "long") await resetResources(this as unknown as Actor.Implementation, "longRest");
 
         const title = kind === "long" ? "Long Rest" : "Short Rest";
         await ChatMessage.create({

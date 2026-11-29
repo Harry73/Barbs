@@ -11,6 +11,7 @@ import { ABILITY_AUTOMATION } from "./abilities/catalog.ts";
 import { EffectsPanel } from "./apps/effects-panel.ts";
 import { registerChatListeners } from "./chat/card.ts";
 import { registerFactsMenu } from "./chat/facts.ts";
+import { registerRerollMenu } from "./chat/reroll.ts";
 import { STATUSES, SYSTEM_ID } from "./config.ts";
 import * as config from "./config.ts";
 import { CharacterModel, NpcModel } from "./data/actor/creature.ts";
@@ -89,6 +90,7 @@ Hooks.once("init", () => {
 
     registerChatListeners();
     registerFactsMenu();
+    registerRerollMenu();
     registerCombatTriggers();
     registerConcentrationHooks();
     registerPassiveGranting();

@@ -21,6 +21,7 @@ export function bindChoices(actor: Actor.Implementation, choices: ChoiceSpec[]):
             return { ...c, options, default: c.default !== undefined && String(c.default) in options ? c.default : fallback };
         });
     return held.map((c) => {
+        if (c.whileEffect) return { ...c, default: actor.effects.some((e) => e.active && e.name === c.whileEffect) };
         if (c.state) {
             const value = activePassives(actor)
                 .map((p) => (p.automation.states?.some((s) => s.key === c.state) ? p.handle.state(c.state!) : null))

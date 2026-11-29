@@ -5,6 +5,7 @@
  * states, sheet actions, and hooks into rolls and ability use. Everything here runs inside functions, so importing
  * other system modules is safe despite the passive ↔ roll module cycle.
  */
+import { hasSovereignty, SOVEREIGNTY } from "./sovereignty.ts";
 import { CROWD_CONTROL, stacksOf, status, stat, vulnerable } from "../abilities/helpers.ts";
 import { RANGED_WEAPONS } from "../config.ts";
 import type { PassiveAutomation, PassiveHandle } from "./types.ts";
@@ -237,11 +238,34 @@ export const PASSIVE_AUTOMATION: Record<string, PassiveAutomation> = {
         ],
     },
     "Vastwood Knight/Vastwood Sovereignty": {
-        states: [{ key: "active", label: "Sovereignty", options: { false: "Inactive", true: "Active" }, default: "false" }],
-        rollHook: (builder, _info, p) => {
-            if (p.state("active") === "true") builder.upgradeDice().addNote("Vastwood Sovereignty: damage dice upgraded one size.");
+        // Once per short rest (a long rest counts): a Major Action for an hour of its benefits (src/passives/sovereignty.ts).
+        resources: [{ key: "used", label: "Used since resting", max: 1, resetOn: ["shortRest", "longRest"] }],
+        actions: [
+            {
+                key: "activate",
+                label: "Activate (Major Action, 1 hour)",
+                icon: "fa-solid fa-tree",
+                run: async (p) => {
+                    if (p.resource("used") >= 1) return void ui.notifications?.warn("Vastwood Sovereignty was already used since your last rest.");
+                    const { buildEffectData } = await import("../abilities/effects.ts");
+                    const { applyEffectToActor } = await import("../effects/apply.ts");
+                    const data = buildEffectData(
+                        {
+                            name: SOVEREIGNTY,
+                            category: "",
+                            description:
+                                "<p>Reroll any of your dice once and keep the better (right-click your card or skill check in chat). Skill check modifiers: ignored if negative, +50% if positive. Your abilities' damage dice are one size bigger, up to d20.</p>",
+                        },
+                        { className: "Vastwood Knight", abilityName: SOVEREIGNTY, img: p.item.img ?? "icons/svg/oak.svg", duration: "1 hour", casterUuid: p.actor.uuid ?? undefined },
+                    );
+                    if (await applyEffectToActor(p.actor, data)) await p.item.update({ "system.resources.used": 1 } as never);
+                },
+            },
+        ],
+        // "Your abilities' damage dice": not a basic weapon attack's.
+        rollHook: (builder, info, p) => {
+            if (hasSovereignty(p.actor) && info.abilityName) builder.upgradeDice().addNote("Vastwood Sovereignty: damage dice upgraded one size.");
         },
-        notes: ["While active: reroll any dice once taking the better; negative skill modifiers ignored and positive ones +50%."],
     },
     "Rifleman/Silver Bullet": {
         states: [

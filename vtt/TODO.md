@@ -32,6 +32,10 @@ unautomated abilities and passives with their rulebook text.
 
 - **Stacks**: the "Add stacks" and "Remove stacks" actions have no undo (re-applying a stacking effect does), and the
   effect config has no field to set an effect's stack count by hand (it's `flags.barbs.stacks`).
+- **Vastwood Sovereignty rerolls**: crit, Evasion, Condition Resist, and chance rolls aren't offered (rerolling them
+  would change whether something happens, not just how much); a death save wants to roll low, so it isn't either. A
+  card rerolled after it was applied doesn't change the damage already dealt (undo and apply again). Serrated Arrow's
+  Bleed conversion isn't redone when its card is rerolled.
 - **Two clients as the same GM** (two tabs, or two machines logged in as Gamemaster) both run core's turn events, so
   start/end-of-turn triggers, DoTs, and auras happen twice. Core has the same problem; worth a warning on login.
 - **Rulings to confirm on stacking**: re-applying a stacking effect from the same source restarts the whole stack's

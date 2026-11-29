@@ -260,6 +260,8 @@ export interface ChoiceSpec {
     amount?: number;
     /** Default to the value of a passive state (e.g. the Thief's current stance). */
     state?: string;
+    /** A checkbox that defaults to ticked while the caster has an effect by this name (Vastwood Sovereignty). */
+    whileEffect?: string;
     /** Only ask when the caster is holding the right things (Sentinel's "if you are dual wielding shields"). */
     requires?: HandRequirement;
     /** For selects: options only offered when the caster meets a requirement. */
