@@ -406,7 +406,7 @@ export async function applyDamageToActor(
     }: {
         trueDamage?: boolean;
         attack?: boolean;
-        /** Chance the attack ignores blocks, percent (100 = can't be blocked). Rolled here, per target. */
+        /** 100 when the attack can't be blocked (decided when it was rolled), 0 otherwise. */
         unblockableChance?: number;
         acReduction?: number;
         lifesteal?: { percent: number; attackerUuid: string };
@@ -438,7 +438,8 @@ export async function applyDamageToActor(
     const baseScale = scale;
     let blockNote = "";
     const blockUndo: RemovedEffect[] = [];
-    let unblockable = unblockableChance >= 100;
+    // Decided when the attack was rolled: 100 means it came up unblockable (or always is), 0 that it didn't.
+    const unblockable = unblockableChance >= 100;
     let blocked = false;
     /** Who cast the block that was used: the Sentinel, when their Parallel Shields protected an ally. */
     let blockerUuid: string | undefined;
@@ -447,11 +448,7 @@ export async function applyDamageToActor(
             .filter((e) => ((e.system as unknown as { block?: number }).block ?? 0) > 0)
             .sort((a, b) => (b.system as unknown as { block: number }).block - (a.system as unknown as { block: number }).block);
         const block = blocks[0];
-        if (block && !unblockable && unblockableChance > 0) {
-            const roll = (await new Roll("1d100").evaluate()).total ?? 101;
-            unblockable = roll <= unblockableChance;
-            notes0.push(`Unblockable chance ${unblockableChance}%: rolled ${roll}, ${unblockable ? "the block doesn't apply" : "blocked"}.`);
-        } else if (block && unblockable) {
+        if (block && unblockable) {
             notes0.push(`Unblockable: ${esc(block.name)} doesn't apply.`);
         }
         if (block && !unblockable) {

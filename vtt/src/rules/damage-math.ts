@@ -40,8 +40,7 @@ export function poolsToRecord(multipliers: Map<MultiplierKey, SourceMultipliers>
 }
 
 export function poolsFromRecord(record: MultiplierPools | undefined): Map<MultiplierKey, SourceMultipliers> {
-    // Cards from before the pairs stored the pools as objects, which Foundry mangled; they read as having none.
-    return new Map(Object.entries(record ?? {}).map(([key, pools]) => [key as MultiplierKey, new Map(Array.isArray(pools) ? pools : [])]));
+    return new Map(Object.entries(record ?? {}).map(([key, pools]) => [key as MultiplierKey, new Map(pools)]));
 }
 
 /** A copy of `multipliers` with `percent` more in one pool of one key. */

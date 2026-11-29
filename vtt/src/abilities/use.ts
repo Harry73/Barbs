@@ -656,7 +656,6 @@ export async function runAutomation(opts: RunOptions): Promise<void> {
         statuses: result?.statuses ?? [],
         extraEffects,
         targetScales: Object.entries(targetScales),
-        segments: areaResult?.segments ? Object.entries(areaResult.segments) : undefined,
         redirectSwap: attack?.redirectSwap,
         alterCourse: hasAlterCourse(actor),
     };
@@ -753,7 +752,6 @@ export async function runAutomation(opts: RunOptions): Promise<void> {
                         bonus: bounced.hits.map((h) => h.distanceBonus),
                         conditional: bounced.hits.map((h) => h.conditional),
                     },
-                    segments: undefined,
                     redirects: r,
                     fixedTargets: true,
                     // Already applied to this card's numbers.

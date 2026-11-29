@@ -192,7 +192,7 @@ export class BarbsEffectConfig extends ActiveEffectConfig {
         // Changes tab: core renders each change's key as free text, and nobody remembers
         // `system.stats.conditionResist.bonus`. Swap it for a searchable picker over every key Barbs creatures understand
         // ("fire pen", "stun cr"); the real key rides along in a hidden input. A key that isn't in the list (typed by
-        // hand, or from an older version) shows as-is and is kept, so opening the sheet never changes an effect, and a
+        // hand) shows as-is and is kept, so opening the sheet never changes an effect, and a
         // full `system.` path plus Enter sets a custom key.
         const keyEntries = changeKeyGroups().flatMap((g) =>
             g.keys.map((k) => ({ identifier: k.key, label: `${k.label} (${g.label})`, search: `${k.label} ${g.label} ${k.key}`.toLowerCase() })),

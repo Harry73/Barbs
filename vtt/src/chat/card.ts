@@ -48,7 +48,7 @@ export interface CardFlags {
         penetration: Partial<Record<DamageKey, number>>;
         /** Skip all defenses (drains, health loss). */
         trueDamage?: boolean;
-        /** Chance blocks don't apply, percent (100 = "cannot be blocked"). Rolled per target on Apply. */
+        /** 100 when blocks don't apply to this attack (decided when it was rolled), 0 otherwise. */
         unblockableChance?: number;
         /** A targeted attack that can miss: targets roll Evasion on Apply. False for areas, drains, "can't miss". */
         evadable?: boolean;
@@ -98,11 +98,6 @@ export interface CardFlags {
      * dotted keys into nested objects, so `{"Scene.a.Token.b": 0.5}` would come back as `{Scene: {a: ...}}`.
      */
     targetScales?: [string, number][];
-    /**
-     * Reflected beams on cards posted before each redirect got its own card: which segments (by redirect count) hit
-     * each token. New casts post one card per redirect instead (see bounceResult) and set `redirects`.
-     */
-    segments?: [string, number[]][];
     /** This card is one redirect of a reflected beam: how many times it had bounced (conditions scale with it). */
     redirects?: number;
     /** Apply uses the card's own targets (the tokens on this redirect's segment), not whoever is targeted now. */
@@ -309,9 +304,9 @@ interface Target {
     tokenUuid: string | null;
 }
 
-/** The card's per-target scales as pairs (cards from before the pairs stored an object, which Foundry mangled). */
+/** The card's per-target scales, as [token UUID, scale] pairs. */
 function scalePairs(flags: Pick<CardFlags, "targetScales">): [string, number][] {
-    return Array.isArray(flags.targetScales) ? flags.targetScales : [];
+    return flags.targetScales ?? [];
 }
 
 /** How much this target's damage is scaled (half past the first in a line, +50% for a redirected shard). */
@@ -319,11 +314,6 @@ function scaleFor(flags: Pick<CardFlags, "targetScales">, tokenUuid: string | nu
     return (tokenUuid && scalePairs(flags).find(([uuid]) => uuid === tokenUuid)?.[1]) || 1;
 }
 
-/** On an old reflected-beam card, which redirects hit this target. */
-function segmentsFor(flags: CardFlags, tokenUuid: string | null): number[] | undefined {
-    if (!tokenUuid || !Array.isArray(flags.segments)) return undefined;
-    return flags.segments.find(([uuid]) => uuid === tokenUuid)?.[1];
-}
 
 /** Grid distance in feet between the caster's token and a target's, or null if either isn't on the canvas. */
 function distanceFromCaster(flags: CardFlags, target: Target): number | null {
@@ -567,9 +557,10 @@ async function damageTarget(
         const lethal = rolls.some((r) => chanceCameUp(r, m.percent));
         notes.push(`${esc(m.source)}: ${m.percent}% Lethality (needs ${chanceThreshold(m.percent)}+), rolled ${rolls.join(", ")}${lethal ? ": <strong>LETHAL</strong> (dies unless immune; players are)" : ""}.`);
     }
-    // A reflected beam hits once per segment the target was on; "Apply as redirected" is one bounce.
-    const redirectList = redirected ? [1] : segmentsFor(flags, target.tokenUuid) ?? [0];
-    for (const redirects of redirectList) {
+    // "Apply as redirected" (↪) is one bounce, with Alter Course's +50%. A reflected beam's own redirects are cards of
+    // their own, with their numbers already worked out.
+    {
+        const redirects = redirected ? 1 : 0;
         const alter = flags.alterCourse ? 1 + 0.5 * redirects : 1;
         out.push({
             hits: applySwap(hits, flags, redirects),
@@ -637,7 +628,7 @@ function targetEffectRequest(flags: CardFlags, target: Target, spec: EffectSpec,
         if (spec.within !== undefined && distance > spec.within + 0.01) return null;
         if (spec.beyond !== undefined && distance <= spec.beyond + 0.01) return null;
     }
-    const redirects = redirected ? 1 : (flags.redirects ?? Math.min(...(segmentsFor(flags, target.tokenUuid) ?? [0])));
+    const redirects = redirected ? 1 : (flags.redirects ?? 0);
     const resolved = spec.resolve ? spec.resolve(actor, spec, ctx, { redirects }) : spec;
     if (!resolved) return null;
     const data = buildEffectData(resolved, source);
@@ -731,13 +722,6 @@ async function onCardButton(message: ChatMessage.Implementation, button: HTMLEle
             });
             return;
         }
-        // Cards posted before there was one Apply button have separate damage, half, and per-effect buttons; they all
-        // do what Apply does now.
-        case "damage":
-        case "halfDamage":
-        case "effect":
-        case "extra":
-        case "status":
         case "redirected":
         case "applyAll":
             await applyAll(flags, targets, { redirected: button.dataset.cardAction === "redirected", skipRolls: event.shiftKey });

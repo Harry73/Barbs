@@ -157,8 +157,7 @@ condition rolling Condition Resist). A target who dodges gets nothing (to double
 so a fully blocked attack still inflicts its conditions (also to double-check). A card with no damage applies its effects to
 every target. Shift-click skips the Evasion and Condition Resist rolls. Effects meant for one side (Buffeting Storm's
 ally buff and enemy slow) go only to that side, by token disposition. "Half damage to the enemy behind" attacks
-(Piercing Blow, Dual Shield Strike) scale by target order: target the main enemy first. Old cards' separate damage,
-half, and effect buttons all do what Apply does now.
+(Piercing Blow, Dual Shield Strike) scale by target order: target the main enemy first.
 
 ## Passives
 

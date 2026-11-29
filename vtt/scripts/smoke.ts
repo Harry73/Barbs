@@ -356,9 +356,6 @@ try {
     assert.equal(changes.system.quantity, 4, "an over-full slot left from before doesn't block unrelated edits");
     delete (globalThis as any).ui;
 
-    const oldMisc = new itemModels.EquipmentModel({ slot: "misc", equipped: true });
-    assert.equal(oldMisc.slot, "none", "items saved in the dropped misc slot load as unslotted");
-
     // Bonus and trigger one-liners, from real Roll20 items (Bolster, the Sneakers, the Amulet, the Ring).
     {
         const { describeBonus, describeTrigger } = await vite.ssrLoadModule("/src/effects/bonuses.ts");
