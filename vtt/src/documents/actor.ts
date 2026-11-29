@@ -10,6 +10,7 @@ import type { Hand } from "../rolls/attack.ts";
 import type { CreatureModel } from "../data/actor/creature.ts";
 import type { SkillModel } from "../data/item/models.ts";
 import { esc } from "../chat/html.ts";
+import { chanceCameUp, chanceThreshold } from "../rules/damage-math.ts";
 
 export class BarbsActor extends Actor {
     /** The prepared creature data. Every Barbs actor type extends CreatureModel. */
@@ -105,15 +106,15 @@ export class BarbsActor extends Actor {
         await this.update({ system: { downed: { value: remaining } } });
     }
 
-    /** Percent-chance stats (Evasion, Condition Resist): succeed on a d100 at or under the stat. */
+    /** Percent-chance stats (Evasion, Condition Resist): rolled high like every percent chance, so 30% needs 71+. */
     async rollPercentStat(key: "evasion" | "conditionResist"): Promise<void> {
         const chance = this.creature.derived.stats[key].value;
         const roll = await new Roll("1d100").evaluate();
-        const success = (roll.total ?? 101) <= chance;
+        const success = chanceCameUp(roll.total ?? 0, chance);
         const label = key === "evasion" ? "Evasion" : "Condition Resist";
         await roll.toMessage({
             speaker: this.speaker,
-            flavor: `${label} (${chance}%): ${success ? "<strong>success</strong>" : "failure"}`,
+            flavor: `${label} (${chance}%, needs ${chanceThreshold(chance)}+): ${success ? "<strong>success</strong>" : "failure"}`,
         });
     }
 

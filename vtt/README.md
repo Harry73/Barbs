@@ -126,10 +126,9 @@ counts as dual wielding shields for the Sentinel's extra options, which only app
 There's no to-hit roll in Barbs; the defender dodges instead. Clicking **Apply** on a targeted attack rolls each
 target's Evasion, once per hit, lowered by the attack's Accuracy and any "reduce evasion" affix; dodged hits deal
 nothing. Areas, drains, and attacks that can't miss skip the roll, and shift-clicking Apply skips it for a GM ruling.
-Every percent chance on the attacker's side rolls high, like a crit: 40% needs 61+ (`chanceCameUp` in
-`src/rules/damage-math.ts`). That's crit, unblockable, lethality, chance-based on-hit statuses ("25% chance to Stun"),
-triggers' chance, and abilities' own odds. The target's Evasion and Condition Resist are tests against their stat and
-roll under it. Whether blocks apply is part of the roll: an Unblockable Chance is rolled once, with the attack, and
+Every percent chance rolls high, like a crit: 40% needs 61+ (`chanceCameUp` in `src/rules/damage-math.ts`). That's
+crit, unblockable, lethality, chance-based on-hit statuses ("25% chance to Stun"), triggers' chance, abilities' own odds,
+and the defender's Evasion and Condition Resist. Whether blocks apply is part of the roll: an Unblockable Chance is rolled once, with the attack, and
 Apply takes the result (a block on the target is skipped, and not used up, when the attack came up unblockable). Lethality is
 rolled per hit when the attack is made and called out on the card, and Lifesteal heals the attacker for a share of the
 damage that actually lands, after defenses. Conditions work the same way: applying one rolls the target's Condition

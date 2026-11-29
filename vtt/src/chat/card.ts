@@ -417,9 +417,10 @@ async function rollEvasion(flags: CardFlags, target: Target, hitCount: number, s
     const penalty = (damage.accuracy ?? 0) + (damage.evasionReduction ?? 0);
     const chance = Math.max(0, evasion - penalty);
     const rolls: number[] = [];
-    for (let i = 0; i < hitCount; i++) rolls.push((await new Roll("1d100").evaluate()).total ?? 101);
-    const dodged = rolls.map((r) => r <= chance);
-    const against = `${chance}% Evasion${penalty ? ` (${evasion}% − ${penalty}% from the attack)` : ""}`;
+    for (let i = 0; i < hitCount; i++) rolls.push((await new Roll("1d100").evaluate()).total ?? 0);
+    // Rolled high, like every percent chance: 30% Evasion dodges on 71+.
+    const dodged = rolls.map((r) => chanceCameUp(r, chance));
+    const against = `${chance}% Evasion (needs ${chanceThreshold(chance)}+)${penalty ? `, ${evasion}% − ${penalty}% from the attack` : ""}`;
     if (dodged.every(Boolean)) {
         await ChatMessage.create({
             speaker: ChatMessage.getSpeaker({ actor: target.actor as Actor.Stored }),

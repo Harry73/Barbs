@@ -80,9 +80,8 @@ export function finalDamage(base: number, multiplier: number, critFactor: number
 }
 
 /**
- * Did a d100 come up for an attacker's percent chance (crit, unblockable, lethality, "25% chance to Stun", a trigger's
- * chance)? These all roll high: a 10% chance needs 91+, a 50% chance 51+. (The target's own percent stats, Evasion and
- * Condition Resist, are tests against a stat and roll under it.)
+ * Did a d100 come up for a percent chance? Every one rolls high: crit, unblockable, lethality, "25% chance to Stun",
+ * triggers' chances, and the defender's Evasion and Condition Resist. A 10% chance needs 91+, a 50% chance 51+.
  */
 export function chanceThreshold(chance: number): number {
     return Math.max(0, 101 - chance);

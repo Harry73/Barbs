@@ -12,6 +12,7 @@ import { applyHealthChange, reduceDamage, type DamageKey } from "../rules/damage
 import { incomingTotal, type AttackContext } from "./incoming.ts";
 import { concentrationMarkers } from "../concentration.ts";
 import { esc } from "../chat/html.ts";
+import { chanceCameUp, chanceThreshold } from "../rules/damage-math.ts";
 
 /* -------------------------------------------- */
 /*  Durations                                   */
@@ -128,10 +129,11 @@ export async function applyEffectToActor(
         const incomingCR = attackContext ? incomingTotal(target, "incomingCR", attacker, attackContext).total : 0;
         const resist = Math.max(0, creature.derived.stats.conditionResist.value + specific + incomingCR - resistPenalty);
         const roll = await new Roll("1d100").evaluate();
-        const resisted = (roll.total ?? 101) <= resist;
+        // Rolled high, like every percent chance: 30% CR resists on 71+.
+        const resisted = chanceCameUp(roll.total ?? 0, resist);
         await roll.toMessage({
             speaker,
-            flavor: `Condition Resist vs ${esc(name)} (${resist}%${resistPenalty ? `, ${resistPenalty}% lowered by the attack` : ""}): ${resisted ? "<strong>resisted</strong>" : "failed"}`,
+            flavor: `Condition Resist vs ${esc(name)} (${resist}%, needs ${chanceThreshold(resist)}+${resistPenalty ? `; ${resistPenalty}% lowered by the attack` : ""}): ${resisted ? "<strong>resisted</strong>" : "failed"}`,
         });
         if (resisted) return null;
     }
