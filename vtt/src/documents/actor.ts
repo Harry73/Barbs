@@ -87,7 +87,7 @@ export class BarbsActor extends Actor {
         const data = { ...this.getRollData(), rank: skill?.rankBonus ?? 0, specific };
         let formula = `1d100${rank} + @${attribute}[${attr.abbreviation}]${bonus}${specific ? " + @specific[gear]" : ""}`;
         // Vastwood Sovereignty: the whole modifier is ignored if negative and 50% bigger if positive.
-        const { hasSovereignty, sovereignModifier } = await import("../passives/sovereignty.ts");
+        const { hasSovereignty, sovereignModifier } = await import("../abilities/classes/vastwood-knight.ts");
         if (hasSovereignty(this as unknown as Actor.Implementation)) {
             const modifier = Number(Roll.safeEval(Roll.replaceFormulaData(formula.replace(/^1d100/, "0").replace(/\[[^\]]*\]/g, ""), data)));
             formula = `1d100 + @sovereign[Vastwood Sovereignty: ${modifier} → ${sovereignModifier(modifier)}]`;

@@ -3,8 +3,15 @@
  */
 import { SYSTEM_ID } from "../config.ts";
 import type { AbilityModel, PassiveModel } from "../data/item/models.ts";
-import { PASSIVE_AUTOMATION } from "./catalog.ts";
+import { CLASS_PASSIVES } from "../abilities/classes/index.ts";
 import type { PassiveAutomation, PassiveDelta, PassiveHandle, PassiveResource } from "./types.ts";
+
+/**
+ * Every class passive's automation, keyed "Class/Passive"; each lives in its class's file in src/abilities/classes/.
+ * Re-exported rather than copied: class files import this module too, so it can load before that table is built, and
+ * only a live binding (read when it's used) sees the finished table.
+ */
+export { CLASS_PASSIVES as PASSIVE_AUTOMATION };
 
 /** Monk mastery tiers: dU die size and base combo chance by number of mastery-raising passives. */
 export const MONK_DICE = [4, 6, 8, 10, 12, 20];
@@ -16,7 +23,7 @@ export function passiveKey(className: string, passiveName: string): string {
 
 export function getPassiveAutomation(item: Item.Implementation): PassiveAutomation | null {
     const system = item.system as unknown as PassiveModel;
-    return PASSIVE_AUTOMATION[passiveKey(system.className, item.name)] ?? null;
+    return CLASS_PASSIVES[passiveKey(system.className, item.name)] ?? null;
 }
 
 export function handle(item: Item.Implementation): PassiveHandle {

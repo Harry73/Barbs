@@ -1,7 +1,9 @@
-/** Lightning Duelist abilities. See ../catalog.ts for conventions. */
+/** Lightning Duelist abilities and passive. See ../catalog.ts for conventions. */
+import type { PassiveAutomation } from "../../passives/types.ts";
 import { around, burst, line, onHit, onHitStatus, spell, square, status, strike } from "../helpers.ts";
 import type { AbilityAutomation } from "../types.ts";
 import { immune } from "./shared.ts";
+import { weaponCategory } from "../../passives/helpers.ts";
 
 export const AUTOMATION: Record<string, AbilityAutomation> = {
     "Lightning Duelist/Taser Blade": {
@@ -100,5 +102,23 @@ export const AUTOMATION: Record<string, AbilityAutomation> = {
         },
         summonActions: { Discharge: { area: around(5, "all"), attack: spell("2d12", "lightning", { scaling: "none" }) } },
         notes: ["Place the area where the ball appears: adjacent enemies take the initial 4d12."],
+    },
+};
+
+/** Lightning Duelist's class passive. */
+export const PASSIVES: Record<string, PassiveAutomation> = {
+    "Lightning Duelist/Battle Current": {
+        resources: [{ key: "current", label: "Battle Current", max: 1 }],
+        afterUse: async (info) => {
+            if (!info.tags.includes("spell") || !info.result?.totals.lightning) return;
+            const { setResource } = await import("../../passives/index.ts");
+            const delta = await setResource(info.actor, "current", 1);
+            return delta ? [delta] : [];
+        },
+        rollHook: (builder, info, p) => {
+            if (!p.resource("current") || info.rollType !== "physical" || weaponCategory(info.weapon) !== "fine") return;
+            builder.addNote("Battle Current: this rapier attack happens a second time at no cost (new targets allowed).");
+            builder.queueResource("current", { set: 0 });
+        },
     },
 };

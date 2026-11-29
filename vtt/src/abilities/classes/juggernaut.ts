@@ -1,6 +1,8 @@
-/** Juggernaut abilities. See ../catalog.ts for conventions. */
+/** Juggernaut abilities and passive. See ../catalog.ts for conventions. */
+import type { PassiveAutomation } from "../../passives/types.ts";
 import { around, damageIncrease, note, pick, stat, statPercent, status, strike, yesNo } from "../helpers.ts";
 import type { AbilityAutomation } from "../types.ts";
+import { resources } from "../../passives/helpers.ts";
 
 export const AUTOMATION: Record<string, AbilityAutomation> = {
     "Juggernaut/Hypertension": {
@@ -93,5 +95,21 @@ export const AUTOMATION: Record<string, AbilityAutomation> = {
             "Cast it before applying the damage that would down you (it's a free reaction): that damage then leaves you at 1 health.",
             "At the end of your next turn your health drops to 0 and you're Downed with 70 Downed Health (by hand).",
         ],
+    },
+};
+
+/** Juggernaut's class passive. */
+export const PASSIVES: Record<string, PassiveAutomation> = {
+    "Juggernaut/What Doesn't Kill You": {
+        abilityChoices: (info) =>
+            info.tags.includes("attack") ? [{ key: "passive.payHealth", label: "Pay the stamina cost with health", type: "checkbox", default: false }] : [],
+        adjustCost: (costs, choices) =>
+            choices["passive.payHealth"] ? costs.map((c) => (c.resource === "stamina" ? { ...c, resource: "health" } : c)) : costs,
+        rollHook: (builder, info) => {
+            if (!info.choices["passive.payHealth"]) return;
+            const { value, max } = resources(info.actor).health;
+            const missing = Math.round(100 * (1 - value / Math.max(1, max)));
+            if (missing > 0) builder.addMultiplier("physical", missing);
+        },
     },
 };

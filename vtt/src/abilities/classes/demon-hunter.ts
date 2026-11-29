@@ -1,7 +1,9 @@
-/** Demon Hunter abilities. See ../catalog.ts for conventions. */
+/** Demon Hunter abilities and passive. See ../catalog.ts for conventions. */
+import type { PassiveAutomation } from "../../passives/types.ts";
 import { creatureTypes } from "../../rules/roll-options.ts";
 import { action, around, count, line, pick, remind, square, stat, status, strike, vulnerable, weaken, yesNo } from "../helpers.ts";
 import type { AbilityAutomation } from "../types.ts";
+import { runCard, spend } from "../../passives/helpers.ts";
 
 const HUNTER = (label: string) => ({ ...yesNo("stacks", label), resource: "hunter", amount: 2 });
 
@@ -141,5 +143,35 @@ export const AUTOMATION: Record<string, AbilityAutomation> = {
         attack: (ctx) => strike("12d8", { increase: 50 * Number(ctx.choices.demons), ignoreAC: !!ctx.choices.stacks }),
         target: [{ name: "Sanctifying Skewer", category: "condition", changes: [vulnerable("light", 20), vulnerable("lightning", 20)] }],
         notes: ["Demonic targets get 40% light and lightning vulnerability instead."],
+    },
+};
+
+/** Demon Hunter's class passive. */
+export const PASSIVES: Record<string, PassiveAutomation> = {
+    "Demon Hunter/Evil's Bane": {
+        resources: [{ key: "hunter", label: "Hunter stacks", gainOnTurnStart: 1, resetOn: ["combatEnd"] }],
+        actions: [
+            {
+                key: "heal",
+                label: "Heal 5d10 (1 stack)",
+                icon: "fa-solid fa-heart",
+                run: async (p) => {
+                    if (await spend(p, "hunter", 1)) await runCard(p.actor, "Evil's Bane: Heal", { heal: { formula: "5d10", self: true } });
+                },
+            },
+            {
+                key: "other",
+                label: "Spend 1 stack",
+                icon: "fa-solid fa-bolt",
+                run: async (p) => {
+                    if (await spend(p, "hunter", 1)) {
+                        await runCard(p.actor, "Evil's Bane", {
+                            notes: ["Spent a Hunter stack: gain a reaction, cleanse a condition, or ignore enemy fields until your next turn."],
+                        });
+                    }
+                },
+            },
+        ],
+        notes: ["Also gain a stack once per round when you deal 100 damage in a round (use +)."],
     },
 };

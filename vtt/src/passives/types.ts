@@ -68,7 +68,7 @@ export interface PassiveAction {
 }
 
 /**
- * How the system automates one class passive. Keyed "Class/Passive" in src/passives/catalog.ts.
+ * How the system automates one class passive. Keyed "Class/Passive", in each class's file in src/abilities/classes/ (`PASSIVES`).
  */
 export interface PassiveAutomation {
     resources?: PassiveResource[];

@@ -1,4 +1,5 @@
-/** Mirror Mage abilities. See ../catalog.ts for conventions. */
+/** Mirror Mage abilities and passive. See ../catalog.ts for conventions. */
+import type { PassiveAutomation } from "../../passives/types.ts";
 import { chanceCameUp, chanceThreshold } from "../../rules/damage-math.ts";
 import { count, line, pick, spell, stat, status, vulnerable } from "../helpers.ts";
 import type { AbilityAutomation } from "../types.ts";
@@ -124,5 +125,14 @@ export const AUTOMATION: Record<string, AbilityAutomation> = {
     },
     "Mirror Mage/Move Mirrors": {
         notes: ["Move any of your mirror tokens up to 30 ft and re-rotate them. Their durations refresh (edit their Summoned effect, or note it)."],
+    },
+};
+
+/** Mirror Mage's class passive. */
+export const PASSIVES: Record<string, PassiveAutomation> = {
+    "Mirror Mage/Alter Course": {
+        notes: [
+            "Attacks you redirect deal +50% damage per redirect. Line spells bounce off your mirror tokens automatically; for other redirects use the ↪ (redirected) and ↩ (back at the attacker) buttons on damage cards.",
+        ],
     },
 };

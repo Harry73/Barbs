@@ -1,4 +1,5 @@
-/** Rifleman abilities. See ../catalog.ts for conventions. */
+/** Rifleman abilities and passive. See ../catalog.ts for conventions. */
+import type { PassiveAutomation } from "../../passives/types.ts";
 import { note, pick, status, strike, vulnerable, yesNo } from "../helpers.ts";
 import type { AbilityAutomation, AttackSpec } from "../types.ts";
 
@@ -51,5 +52,20 @@ export const AUTOMATION: Record<string, AbilityAutomation> = {
             ctx.choices.fire === "secondary"
                 ? ["On-hit effects have tripled effectiveness (not automated)."]
                 : ["Up to 3 targets. If the first shot is a silver bullet, the others gain its properties."],
+    },
+};
+
+/** Rifleman's class passive. */
+export const PASSIVES: Record<string, PassiveAutomation> = {
+    "Rifleman/Silver Bullet": {
+        states: [
+            {
+                key: "property",
+                label: "Silver bullet property",
+                options: { none: "None", ac: "Ignores AC", mr: "Ignores MR", miss: "Can't miss", die: "Extra damage die" },
+                default: "none",
+            },
+        ],
+        notes: ["Choose a chambered bullet at the start of your turn; it becomes a silver bullet with the chosen property."],
     },
 };

@@ -1,4 +1,5 @@
-/** Dynamancer abilities. See ../catalog.ts for conventions. */
+/** Dynamancer abilities and passive. See ../catalog.ts for conventions. */
+import type { PassiveAutomation } from "../../passives/types.ts";
 import { chanceCameUp } from "../../rules/damage-math.ts";
 import { around, line, note, spell, square, status } from "../helpers.ts";
 import type { AbilityAutomation } from "../types.ts";
@@ -75,5 +76,26 @@ export const AUTOMATION: Record<string, AbilityAutomation> = {
             actions: [{ name: "Discharge", description: "d12 to 3d12 lightning magic damage to all enemies within 25 ft." }],
         },
         summonActions: { Discharge: { area: around(25), attack: spell("(1d3)d12", "lightning", { scaling: "none" }) } },
+    },
+};
+
+/** Dynamancer's class passive. */
+export const PASSIVES: Record<string, PassiveAutomation> = {
+    "Dynamancer/Volatile Energy": {
+        resources: [{ key: "energy", label: "Energy" }],
+        afterUse: async (info, p) => {
+            if (!info.tags.includes("spell") || !info.result) return;
+            let gain = info.result.totals.lightning ? 1 : 0;
+            // Rolling under the spell's average damage also grants a stack.
+            const dice = info.result.parts.flatMap((part) => part.roll.dice);
+            const average = dice.reduce((sum, d) => sum + d.number! * ((d.faces ?? 0) + 1) / 2, 0);
+            const rolled = dice.reduce((sum, d) => sum + d.total!, 0);
+            if (dice.length && rolled < average) gain++;
+            if (!gain) return;
+            const { adjustResource } = await import("../../passives/index.ts");
+            const delta = await adjustResource(p.actor, "energy", gain);
+            return delta ? [delta] : [];
+        },
+        notes: ["Spend 1 Energy when casting a spell to reroll damage dice and/or random effects (once per spell)."],
     },
 };

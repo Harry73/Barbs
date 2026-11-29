@@ -1,4 +1,5 @@
-/** Controller abilities. See ../catalog.ts for conventions. */
+/** Controller abilities and passive. See ../catalog.ts for conventions. */
+import type { PassiveAutomation } from "../../passives/types.ts";
 import { action, count, spend, status } from "../helpers.ts";
 import type { AbilityAutomation } from "../types.ts";
 import { RITUAL } from "./shared.ts";
@@ -36,5 +37,13 @@ export const AUTOMATION: Record<string, AbilityAutomation> = {
                 changes: [{ key: "system.skillBonus", value: -20 }],
             },
         ],
+    },
+};
+
+/** Controller's class passive. */
+export const PASSIVES: Record<string, PassiveAutomation> = {
+    "Controller/Internalized Oppression": {
+        extraTargets: (info) => (info.tags.includes("control") ? [status("oppression", { resistible: false })] : []),
+        notes: ["Your spells against targets with Oppression have 30% increased effectiveness per stack (not automated)."],
     },
 };

@@ -9,7 +9,7 @@
  * offered. Each die can be rerolled once; reroll before applying the card.
  */
 import { SYSTEM_ID } from "../config.ts";
-import { hasSovereignty, SOVEREIGNTY } from "../passives/sovereignty.ts";
+import { hasSovereignty, SOVEREIGNTY } from "../abilities/classes/vastwood-knight.ts";
 import { finalDamage, type DamageKey } from "../rules/damage-math.ts";
 import type { AttackResult } from "../rolls/attack.ts";
 import { cardHtml, packRolls, unpackRolls, type CardContent, type CardFlags } from "./card.ts";

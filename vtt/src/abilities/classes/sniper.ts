@@ -1,7 +1,9 @@
-/** Sniper abilities. See ../catalog.ts for conventions. */
-import { action, count, line, note, onHit, stat, status, strike, yesNo } from "../helpers.ts";
+/** Sniper abilities and passive. See ../catalog.ts for conventions. */
+import type { PassiveAutomation } from "../../passives/types.ts";
 import type { DamageKey } from "../../rules/damage-math.ts";
+import { action, count, line, note, onHit, stat, status, strike, yesNo } from "../helpers.ts";
 import type { AbilityAutomation } from "../types.ts";
+import { weaponCategory } from "../../passives/helpers.ts";
 
 const SPOTTING = { ...count("spotting", "Spotting stacks to expend"), resource: "spotting" };
 
@@ -155,5 +157,49 @@ export const AUTOMATION: Record<string, AbilityAutomation> = {
         gain: [{ resource: "spotting", formula: "8" }],
         self: [{ name: "Spotter Exhausted", category: "", duration: "Endless", description: "<p>You lose the benefits of the Spotter passive until your next long rest.</p>" }],
         notes: ["Requires a Spotted enemy. You're at max Spotting; after expending it, Spotter does nothing until a long rest."],
+    },
+};
+
+/** Sniper's class passive. */
+export const PASSIVES: Record<string, PassiveAutomation> = {
+    "Sniper/Spotter": {
+        resources: [{ key: "spotting", label: "Spotting", max: 8 }],
+        actions: [
+            {
+                key: "spot",
+                label: "Spot target",
+                icon: "fa-solid fa-eye",
+                run: async (p) => {
+                    const targets = [...(game.user?.targets ?? [])].map((t) => t.actor).filter((a): a is Actor.Implementation => !!a);
+                    if (targets.length !== 1) return void ui.notifications?.warn("Target exactly one enemy to Spot.");
+                    const { requestOnActor } = await import("../../socket.ts");
+                    const { buildEffectData } = await import("../effects.ts");
+                    const data = buildEffectData(status("spotted", { resistible: false }), {
+                        className: "Sniper",
+                        abilityName: "Spotter",
+                        img: "icons/svg/eye.svg",
+                        duration: "Endless",
+                        casterUuid: p.actor.uuid ?? undefined,
+                    });
+                    await requestOnActor(targets[0], "effect", { data, options: { sourceName: `${p.actor.name}'s Spotter` } });
+                    ui.notifications?.info("Switching your Spotted target loses all Spotting; remove the old mark and reset if so.");
+                },
+            },
+            {
+                key: "track",
+                label: "Track (+2)",
+                icon: "fa-solid fa-binoculars",
+                run: async (p) => void (await p.item.update({ "system.resources.spotting": Math.min(8, p.resource("spotting") + 2) } as never)),
+            },
+        ],
+        // Longbow attacks on a Spotted target expend all Spotting for +25% damage per stack.
+        rollHook: (builder, info, p) => {
+            const stacks = p.resource("spotting");
+            if (!stacks || info.rollType !== "physical" || weaponCategory(info.weapon) !== "bow") return;
+            if (!info.targets.some((t) => t.statuses.has("spotted"))) return;
+            builder.addMultiplier("physical", 25 * stacks).addNote(`Spotter: expended ${stacks} Spotting (+${25 * stacks}%).`);
+            builder.queueResource("spotting", { set: 0 });
+        },
+        notes: ["Gain 1 Spotting whenever you take a Major action that doesn't deal damage or move (use +). Max 8. Lost when the Spotted target dies."],
     },
 };

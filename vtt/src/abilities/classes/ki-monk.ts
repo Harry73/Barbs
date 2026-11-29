@@ -1,4 +1,5 @@
-/** Ki Monk abilities. See ../catalog.ts for conventions. */
+/** Ki Monk abilities and passive. See ../catalog.ts for conventions. */
+import type { PassiveAutomation } from "../../passives/types.ts";
 import { cone, count, line, pick, psychic, square, status, vulnerable, yesNo } from "../helpers.ts";
 import type { AbilityAutomation, AttackSpec } from "../types.ts";
 
@@ -96,5 +97,17 @@ export const AUTOMATION: Record<string, AbilityAutomation> = {
         area: square(25),
         attack: (ctx) => psychic("8dU", { increase: ctx.choices.pay === "ki" ? 50 : 0 }),
         notes: (ctx) => (ctx.choices.pay === "ki" ? ["Paid with ki: +50% damage, and you may recast it as a free action."] : []),
+    },
+};
+
+/** Ki Monk's class passive. */
+export const PASSIVES: Record<string, PassiveAutomation> = {
+    "Ki Monk/Kijong": {
+        monkMastery: true,
+        resources: [{ key: "ki", label: "Ki" }],
+        notes: [
+            "When you roll initiative, you may subtract from the roll to gain that much ki.",
+            "After failing a combo roll, spend ki for +1 per ki to turn it into a success.",
+        ],
     },
 };

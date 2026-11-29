@@ -1,4 +1,5 @@
-/** Sentinel abilities. See ../catalog.ts for conventions. */
+/** Sentinel abilities and passive. See ../catalog.ts for conventions. */
+import type { PassiveAutomation } from "../../passives/types.ts";
 import { action, around, blockSpec, count, pick, strike, vulnerable, yesNo } from "../helpers.ts";
 import type { AbilityAutomation } from "../types.ts";
 import { BLOCK_NOTE, blockFor } from "./shared.ts";
@@ -82,6 +83,16 @@ export const AUTOMATION: Record<string, AbilityAutomation> = {
                         : []),
                 ],
             },
+        ],
+    },
+};
+
+/** Sentinel's class passive. */
+export const PASSIVES: Record<string, PassiveAutomation> = {
+    "Sentinel/Perfect Shield": {
+        resources: [{ key: "shield", label: "Shield stacks" }],
+        notes: [
+            "Gain a stack when you block outside Shield stance (use +). At the end of your turn, expend all for that many special reactions and enter Shield stance.",
         ],
     },
 };

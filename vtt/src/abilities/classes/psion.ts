@@ -1,6 +1,8 @@
-/** Psion abilities. See ../catalog.ts for conventions. */
+/** Psion abilities and passive. See ../catalog.ts for conventions. */
+import type { PassiveAutomation } from "../../passives/types.ts";
 import { cone, pick, psychic, statPercent, status, yesNo } from "../helpers.ts";
 import type { AbilityAutomation } from "../types.ts";
+import { resources, runCard } from "../../passives/helpers.ts";
 
 const RESOURCES = { stamina: "Stamina", mana: "Mana", health: "Health" } as const;
 
@@ -85,5 +87,26 @@ export const AUTOMATION: Record<string, AbilityAutomation> = {
         area: cone(50),
         attack: (ctx) => psychic("5d10", { increase: ctx.choices.boost ? 100 : 0 }),
         notes: (ctx) => (ctx.choices.boost ? ["Strip a random buff from every target."] : []),
+    },
+};
+
+/** Psion's class passive. */
+export const PASSIVES: Record<string, PassiveAutomation> = {
+    "Psion/Stress Headache": {
+        actions: [
+            {
+                key: "autoattack",
+                label: "Psionic autoattack (2d10)",
+                icon: "fa-solid fa-brain",
+                run: async (p) => runCard(p.actor, "Psionic autoattack", { attack: { rollType: "psychic", damage: [{ formula: "2d10", type: "psychic" }], scaling: "none" } }),
+            },
+        ],
+        rollHook: (builder, info) => {
+            if (!builder.damageTypes.includes("psychic")) return;
+            const r = resources(info.actor);
+            const max = r.health.max + r.stamina.max + r.mana.max;
+            const missing = max ? (100 * (max - r.health.value - r.stamina.value - r.mana.value)) / max : 0;
+            if (missing > 0) builder.addMultiplier("psychic", Math.round(3 * missing));
+        },
     },
 };

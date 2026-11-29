@@ -1,4 +1,5 @@
-/** Dragoncaller abilities. See ../catalog.ts for conventions. */
+/** Dragoncaller abilities and passive. See ../catalog.ts for conventions. */
+import type { PassiveAutomation } from "../../passives/types.ts";
 import { around, battlefield, cone, count, line, pick, spell, square, stat, status, strike, vulnerable, weaken } from "../helpers.ts";
 import type { AbilityAutomation, EffectSpec, SummonSpec } from "../types.ts";
 
@@ -185,5 +186,13 @@ export const AUTOMATION: Record<string, AbilityAutomation> = {
         notes: [
             "Concentration on the portal. A random dragon emerges at the start of each of your turns; use the ability again then (no cost) for the next one.",
         ],
+    },
+};
+
+/** Dragoncaller's class passive. */
+export const PASSIVES: Record<string, PassiveAutomation> = {
+    "Dragoncaller/Draconic Pact": {
+        resources: [{ key: "pacts", label: "Draconic Pacts" }],
+        notes: ["Your summoned creatures permanently gain +100% increased damage per pact."],
     },
 };

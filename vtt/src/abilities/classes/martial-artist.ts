@@ -1,4 +1,5 @@
-/** Martial Artist abilities. See ../catalog.ts for conventions. */
+/** Martial Artist abilities and passive. See ../catalog.ts for conventions. */
+import type { PassiveAutomation } from "../../passives/types.ts";
 import { around, burst, cone, count, status, strike, yesNo } from "../helpers.ts";
 import type { AbilityAutomation } from "../types.ts";
 
@@ -55,5 +56,13 @@ export const AUTOMATION: Record<string, AbilityAutomation> = {
         attack: (ctx) => strike("8dU", { increase: 20 * ctx.targets.length }),
         target: [status("prone"), status("crippled")],
         notes: ["Dash to an empty space in range first and center the area on your landing. +20% damage per enemy hit."],
+    },
+};
+
+/** Martial Artist's class passive. */
+export const PASSIVES: Record<string, PassiveAutomation> = {
+    "Martial Artist/Flurry Of Blows": {
+        monkMastery: true,
+        notes: ["Make an unarmed autoattack as a Minor Action, or as a free action after any combo roll."],
     },
 };

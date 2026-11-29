@@ -1,6 +1,8 @@
-/** Assassin abilities. See ../catalog.ts for conventions. */
+/** Assassin abilities and passive. See ../catalog.ts for conventions. */
+import type { PassiveAutomation } from "../../passives/types.ts";
 import { note, status, strike, yesNo } from "../helpers.ts";
 import type { AbilityAutomation } from "../types.ts";
+import { resources, weaponCategory } from "../../passives/helpers.ts";
 
 export const AUTOMATION: Record<string, AbilityAutomation> = {
     "Assassin/Backstab": {
@@ -71,5 +73,18 @@ export const AUTOMATION: Record<string, AbilityAutomation> = {
             },
         ],
         notes: ["Move an equal distance towards the target. Attack one marked target at a time for the crit bonus to count."],
+    },
+};
+
+/** Assassin's class passive. */
+export const PASSIVES: Record<string, PassiveAutomation> = {
+    "Assassin/Assassinate": {
+        rollHook: (builder, info) => {
+            if (weaponCategory(info.weapon) !== "shortblade") return;
+            const target = info.targets[0];
+            if (!target) return;
+            const { value, max } = resources(target).health;
+            if (value >= max) builder.addMultiplier("all", 100).addNote("Assassinate: uninjured target, double damage.");
+        },
     },
 };

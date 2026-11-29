@@ -1,5 +1,6 @@
-/** Pyromancer abilities. See ../catalog.ts for conventions. */
-import { burn, cone, count, line, spell, square, yesNo } from "../helpers.ts";
+/** Pyromancer abilities and passive. See ../catalog.ts for conventions. */
+import type { PassiveAutomation } from "../../passives/types.ts";
+import { burn, cone, count, line, spell, square, vulnerable, yesNo } from "../helpers.ts";
 import type { AbilityAutomation } from "../types.ts";
 
 export const AUTOMATION: Record<string, AbilityAutomation> = {
@@ -68,5 +69,24 @@ export const AUTOMATION: Record<string, AbilityAutomation> = {
             },
         ],
         notes: ["Each of your turns starts with a Fiery Temper damage card already targeting enemies within 30 ft. Burns on enemies in range tick double (apply their Burn twice)."],
+    },
+};
+
+/** Pyromancer's class passive. */
+export const PASSIVES: Record<string, PassiveAutomation> = {
+    "Pyromancer/Reduce To Ashes": {
+        extraTargets: (info) =>
+            info.tags.includes("spell") && info.damageTypes.includes("fire")
+                ? [
+                      {
+                          name: "Reduce To Ashes",
+                          category: "condition",
+                          resistible: false,
+                          maxStacks: Infinity,
+                          changes: [{ key: "system.elementResist.fire", value: -5 }, vulnerable("fire", 5)],
+                      },
+                  ]
+                : [],
+        notes: ["Burn damage ticks also apply a stack (not automated)."],
     },
 };

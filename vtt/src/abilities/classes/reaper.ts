@@ -1,4 +1,5 @@
-/** Reaper abilities. See ../catalog.ts for conventions. */
+/** Reaper abilities and passive. See ../catalog.ts for conventions. */
+import type { PassiveAutomation } from "../../passives/types.ts";
 import { action, around, count, pick, remind, status, strike, weaken } from "../helpers.ts";
 import type { AbilityAutomation } from "../types.ts";
 
@@ -96,5 +97,13 @@ export const AUTOMATION: Record<string, AbilityAutomation> = {
         },
         summonActions: { Terrify: { target: [status("fear")] } },
         notes: ["It attacks with a copy of your scythe (in its inventory)."],
+    },
+};
+
+/** Reaper's class passive. */
+export const PASSIVES: Record<string, PassiveAutomation> = {
+    "Reaper/Ferryman of the Dead": {
+        resources: [{ key: "souls", label: "Souls" }],
+        notes: ["Souls are left where enemies die from your scythe or condition spells; picking one up heals 20% max health. Track the ones you hold here."],
     },
 };

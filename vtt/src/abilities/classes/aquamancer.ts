@@ -1,4 +1,5 @@
-/** Aquamancer abilities. See ../catalog.ts for conventions. */
+/** Aquamancer abilities and passive. See ../catalog.ts for conventions. */
+import type { PassiveAutomation } from "../../passives/types.ts";
 import { action, around, count, damageIncrease, line, onHit, pick, remind, spell, square, stat, status, strike, vulnerable, yesNo } from "../helpers.ts";
 import type { AbilityAutomation } from "../types.ts";
 import { immune } from "./shared.ts";
@@ -165,5 +166,25 @@ export const AUTOMATION: Record<string, AbilityAutomation> = {
             },
             Protect: { notes: ["Block an attack targeting an adjacent ally."] },
         },
+    },
+};
+
+/** Aquamancer's class passive. */
+export const PASSIVES: Record<string, PassiveAutomation> = {
+    "Aquamancer/Turning Tides": {
+        states: [{ key: "tide", label: "Tide", options: { flood: "Flood Tide", ebb: "Ebb Tide" }, default: "flood" }],
+        rollHook: (builder, info, p) => {
+            if (!info.tags.includes("water")) return;
+            const tide = p.state("tide");
+            if (tide === "flood" && info.rollType === "magic") builder.addMultiplier("all", 50);
+            if (tide === "ebb" && info.rollType === "healing") builder.addMultiplier("healing", 50);
+        },
+        onTurnStart: async (p) => {
+            await p.item.update({ "system.state.tide": p.state("tide") === "flood" ? "ebb" : "flood" } as never);
+        },
+        notes: [
+            "Flood Tide: water damage spells +50%, forced movement +20 ft. Ebb Tide: water healing +50%, your buffs grant +20% MR.",
+            "Swaps automatically at the start of each of your turns.",
+        ],
     },
 };

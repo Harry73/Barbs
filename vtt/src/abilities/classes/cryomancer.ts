@@ -1,5 +1,6 @@
-/** Cryomancer abilities. See ../catalog.ts for conventions. */
-import { action, around, blockSpec, cone, count, line, spell, stat, status } from "../helpers.ts";
+/** Cryomancer abilities and passive. See ../catalog.ts for conventions. */
+import type { PassiveAutomation } from "../../passives/types.ts";
+import { action, around, blockSpec, cone, count, line, spell, stacksOf, stat, status } from "../helpers.ts";
 import type { AbilityAutomation } from "../types.ts";
 
 export const AUTOMATION: Record<string, AbilityAutomation> = {
@@ -93,5 +94,24 @@ export const AUTOMATION: Record<string, AbilityAutomation> = {
             },
         ],
         notes: ["The +40% Evasion against distant attackers and Frozen on adjacent attackers are automatic. Slow on approach is applied by hand for now."],
+    },
+};
+
+/** Cryomancer's class passive. */
+export const PASSIVES: Record<string, PassiveAutomation> = {
+    "Cryomancer/Frostbite": {
+        abilityChoices: (info) =>
+            info.tags.includes("ice") ? [{ key: "passive.frostbite", label: "Consume Frostbite on your target (+50% ice each)", type: "checkbox", default: false }] : [],
+        rollHook: (builder, info) => {
+            if (!info.choices["passive.frostbite"] || !info.targets[0]) return;
+            const stacks = stacksOf(info.targets[0], "frostbite");
+            if (stacks) builder.addMultiplier("ice", 50 * stacks).addNote(`Frostbite: consumed ${stacks} stack(s).`);
+        },
+        afterUse: async (info) => {
+            if (!info.choices["passive.frostbite"] || !info.targets[0]) return;
+            const { requestOnActor } = await import("../../socket.ts");
+            await requestOnActor(info.targets[0], "cleanse", { statuses: ["frostbite"] });
+        },
+        notes: ["Enemies gain a Frostbite stack each round they're under a condition from your spells (automatic at their turn start)."],
     },
 };

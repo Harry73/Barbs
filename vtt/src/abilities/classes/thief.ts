@@ -1,4 +1,5 @@
-/** Thief abilities. See ../catalog.ts for conventions. */
+/** Thief abilities and passive. See ../catalog.ts for conventions. */
+import type { PassiveAutomation } from "../../passives/types.ts";
 import { pick, square, stat, status, strike, yesNo } from "../helpers.ts";
 import type { AbilityAutomation } from "../types.ts";
 
@@ -93,5 +94,19 @@ export const AUTOMATION: Record<string, AbilityAutomation> = {
             ...(ctx.choices.run ? [status("hidden")] : []),
         ],
         notes: (ctx) => [`Break grapples and bindings, then dash up to ${ctx.choices.run ? 40 : 30} ft. Ignore movement-preventing effects until the end of your next turn.`],
+    },
+};
+
+/** Thief's class passive. */
+export const PASSIVES: Record<string, PassiveAutomation> = {
+    "Thief/Hit and Run": {
+        states: [{ key: "stance", label: "Stance", options: { none: "None", hit: "Hit Stance", run: "Run Stance" }, default: "none" }],
+        stateEffects: (state) =>
+            state.stance === "run"
+                ? [{ name: "Run Stance", category: "", changes: [stat("speed", 20)], description: "<p>+20 move speed; movement doesn't provoke or trigger traps.</p>" }]
+                : state.stance === "hit"
+                  ? [{ name: "Hit Stance", category: "", modifiers: [{ type: "note", rollType: "physical", value: "On Hit: drain 10 health" }] }]
+                  : [],
+        notes: ["Entering Hit Stance drains 20 stamina from a target in melee range. Entering Run Stance makes you Hidden and lets you dash 15 ft."],
     },
 };

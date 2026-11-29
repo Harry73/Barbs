@@ -1,4 +1,5 @@
-/** Warper abilities. See ../catalog.ts for conventions. */
+/** Warper abilities and passive. See ../catalog.ts for conventions. */
+import type { PassiveAutomation } from "../../passives/types.ts";
 import { CROWD_CONTROL, cone, pick, square, statPercent, status, strike } from "../helpers.ts";
 import type { AbilityAutomation } from "../types.ts";
 
@@ -36,5 +37,16 @@ export const AUTOMATION: Record<string, AbilityAutomation> = {
     },
     "Warper/Fulminant Prism": {
         target: [status("immobilized", { name: "Fulminant Prism", description: "<p>Can't move, dash, teleport, planeswalk, or be displaced.</p>" })],
+    },
+};
+
+/** Warper's class passive. */
+export const PASSIVES: Record<string, PassiveAutomation> = {
+    "Warper/Opportunistic Predator": {
+        rollHook: (builder, info) => {
+            if (info.targets.some((t) => [...t.statuses].some((s) => CROWD_CONTROL.includes(s)))) {
+                builder.addCritChance(50).addNote("Opportunistic Predator: +50% crit chance (once per round).");
+            }
+        },
     },
 };

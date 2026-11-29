@@ -16,6 +16,7 @@
  * Abilities with no entry still work: using them pays their cost and posts their description.
  */
 import { CLASS_AUTOMATION } from "./classes/index.ts";
+import { abilityKey } from "./keys.ts";
 import type { AbilityAutomation } from "./types.ts";
 
 /** Every class's entries (one file per class in ./classes/), plus their summons' actions below. */
@@ -31,9 +32,7 @@ for (const [key, automation] of Object.entries({ ...ABILITY_AUTOMATION })) {
     }
 }
 
-export function abilityKey(className: string, abilityName: string): string {
-    return `${className}/${abilityName}`;
-}
+export { abilityKey };
 
 /** Look up an ability's automation, by an explicit catalog key (summon attacks) or by class and name. */
 export function getAutomation(className: string, abilityName: string, key?: string): AbilityAutomation | null {

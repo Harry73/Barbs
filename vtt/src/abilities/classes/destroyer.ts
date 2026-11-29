@@ -1,6 +1,8 @@
-/** Destroyer abilities. See ../catalog.ts for conventions. */
+/** Destroyer abilities and passive. See ../catalog.ts for conventions. */
+import type { PassiveAutomation } from "../../passives/types.ts";
 import { around, burst, cone, statPercent, status, strike, vulnerable } from "../helpers.ts";
 import type { AbilityAutomation } from "../types.ts";
+import { weaponCategory } from "../../passives/helpers.ts";
 
 export const AUTOMATION: Record<string, AbilityAutomation> = {
     "Destroyer/Cleave": {
@@ -63,5 +65,17 @@ export const AUTOMATION: Record<string, AbilityAutomation> = {
         target: [
             { name: "Willbreaker", category: "condition", description: "<p>Can't use reactions to dash away from or block your attacks.</p>" },
         ],
+    },
+};
+
+const RANGED = ["bow", "crossbow", "bullets", "lightThrowing", "heavyThrowing"];
+
+/** Destroyer's class passive. */
+export const PASSIVES: Record<string, PassiveAutomation> = {
+    "Destroyer/Aggravated Assault": {
+        rollHook: (builder, info) => {
+            const melee = info.rollType === "physical" && !RANGED.includes(weaponCategory(info.weapon));
+            if (melee && info.inflictsCC) builder.addPenetration("physical", 20).addNote("Aggravated Assault: ignores 20% AC and CR.");
+        },
     },
 };

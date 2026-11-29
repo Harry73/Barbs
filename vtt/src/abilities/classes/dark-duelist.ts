@@ -1,7 +1,9 @@
-/** Dark Duelist abilities. See ../catalog.ts for conventions. */
+/** Dark Duelist abilities and passive. See ../catalog.ts for conventions. */
+import type { PassiveAutomation } from "../../passives/types.ts";
 import { around, cone, onHit, onHitStatus, spell, stacksOf, status, strike } from "../helpers.ts";
 import type { AbilityAutomation } from "../types.ts";
 import { immune } from "./shared.ts";
+import { weaponCategory } from "../../passives/helpers.ts";
 
 export const AUTOMATION: Record<string, AbilityAutomation> = {
     "Dark Duelist/Accursed Blade": {
@@ -91,6 +93,18 @@ export const AUTOMATION: Record<string, AbilityAutomation> = {
             copyWeapon: true,
             description:
                 "At the start of your turn it teleports to and attacks an enemy within 80 ft as if you autoattacked, inflicting on-hits and a Scar. It can use your greatsword abilities or dark spells instead (you pay their costs). Concentration.",
+        },
+    },
+};
+
+/** Dark Duelist's class passive. */
+export const PASSIVES: Record<string, PassiveAutomation> = {
+    "Dark Duelist/Scars of Darkness": {
+        rollHook: (builder, info) => {
+            if (info.rollType === "physical" && weaponCategory(info.weapon) === "longblade") builder.addStatus("scarred", "Scars of Darkness");
+            if (info.rollType === "magic" && builder.damageTypes.includes("dark") && info.targets.some((t) => t.statuses.has("scarred"))) {
+                builder.addNote("Scars of Darkness: dark spell on a Scarred target consumes the Scar and refreshes your Major Action.");
+            }
         },
     },
 };

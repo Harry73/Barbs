@@ -1,8 +1,29 @@
-/** Vastwood Knight abilities. See ../catalog.ts for conventions. */
-import { hasSovereignty } from "../../passives/sovereignty.ts";
+/**
+ * Vastwood Knight abilities and passive. See ../catalog.ts for conventions.
+ *
+ * Vastwood Knight's Vastwood Sovereignty: "you may reroll any rolled dice once and take the better result; your skill
+ * checks' modifiers are ignored if negative and 50% increased if positive; your abilities' damage dice upgrade by one
+ * dice size, up to a limit of d20... you may activate this passive as a major action to gain its benefits for an
+ * hour, and you may do this once per short rest."
+ *
+ * Activating it puts a "Vastwood Sovereignty" effect on the knight for an hour; the benefits follow that effect. (The
+ * forest/court part, where it's simply on, is left to the table: activate it there too.)
+ */
+import type { PassiveAutomation } from "../../passives/types.ts";
 import type { UseContext } from "../context.ts";
 import { around, count, pick, strike } from "../helpers.ts";
 import type { AbilityAutomation } from "../types.ts";
+
+export const SOVEREIGNTY = "Vastwood Sovereignty";
+
+export function hasSovereignty(actor: Actor.Implementation | null | undefined): boolean {
+    return !!actor?.effects.some((e) => e.active && e.name === SOVEREIGNTY);
+}
+
+/** A skill check's modifier under Sovereignty: 0 if negative, 50% more (rounded to the nearest) if positive. */
+export function sovereignModifier(modifier: number): number {
+    return modifier < 0 ? 0 : Math.round(modifier * 1.5);
+}
 
 const PAY_WITH = pick("resource", "Pay with", { stamina: "Stamina", mana: "Mana" });
 
@@ -73,6 +94,40 @@ export const AUTOMATION: Record<string, AbilityAutomation> = {
             img: "icons/magic/nature/plant-sprout-hand-flower-pink.webp",
             stats: { health: 1 },
             description: "Gives you and allies line of sight; enemies it sees lose Hidden, invisibility, and obfuscating illusions. Out of combat, transmits what it sees and hears.",
+        },
+    },
+};
+
+/** Vastwood Knight's class passive. */
+export const PASSIVES: Record<string, PassiveAutomation> = {
+    "Vastwood Knight/Vastwood Sovereignty": {
+        // Once per short rest (a long rest counts): a Major Action for an hour of its benefits (the helpers above).
+        resources: [{ key: "used", label: "Used since resting", max: 1, resetOn: ["shortRest", "longRest"] }],
+        actions: [
+            {
+                key: "activate",
+                label: "Activate (Major Action, 1 hour)",
+                icon: "fa-solid fa-tree",
+                run: async (p) => {
+                    if (p.resource("used") >= 1) return void ui.notifications?.warn("Vastwood Sovereignty was already used since your last rest.");
+                    const { buildEffectData } = await import("../effects.ts");
+                    const { applyEffectToActor } = await import("../../effects/apply.ts");
+                    const data = buildEffectData(
+                        {
+                            name: SOVEREIGNTY,
+                            category: "",
+                            description:
+                                "<p>Reroll any of your dice once and keep the better (right-click your card or skill check in chat). Skill check modifiers: ignored if negative, +50% if positive. Your abilities' damage dice are one size bigger, up to d20.</p>",
+                        },
+                        { className: "Vastwood Knight", abilityName: SOVEREIGNTY, img: p.item.img ?? "icons/svg/oak.svg", duration: "1 hour", casterUuid: p.actor.uuid ?? undefined },
+                    );
+                    if (await applyEffectToActor(p.actor, data)) await p.item.update({ "system.resources.used": 1 } as never);
+                },
+            },
+        ],
+        // "Your abilities' damage dice": not a basic weapon attack's.
+        rollHook: (builder, info, p) => {
+            if (hasSovereignty(p.actor) && info.abilityName) builder.upgradeDice().addNote("Vastwood Sovereignty: damage dice upgraded one size.");
         },
     },
 };

@@ -1,4 +1,5 @@
-/** Aeromancer abilities. See ../catalog.ts for conventions. */
+/** Aeromancer abilities and passive. See ../catalog.ts for conventions. */
+import type { PassiveAutomation } from "../../passives/types.ts";
 import { chanceCameUp } from "../../rules/damage-math.ts";
 import { action, cone, count, remind, spell, spend, square, stat, status, strike, vulnerable, yesNo } from "../helpers.ts";
 import type { AbilityAutomation } from "../types.ts";
@@ -82,5 +83,21 @@ export const AUTOMATION: Record<string, AbilityAutomation> = {
                 notes: (ctx) => [chanceCameUp(ctx.rolls.recharge, 33) ? "Breath recharges (33%)." : "Breath does not recharge this time."],
             },
         },
+    },
+};
+
+/** Aeromancer's class passive. */
+export const PASSIVES: Record<string, PassiveAutomation> = {
+    "Aeromancer/Winds of War": {
+        resources: [{ key: "winds", label: "Winds of War" }],
+        abilityChoices: (info) =>
+            info.tags.includes("air")
+                ? [{ key: "passive.winds", label: "Consume Winds of War (+5% air damage each)", type: "number", default: 0, min: 0, resource: "winds" }]
+                : [],
+        rollHook: (builder, info) => {
+            const n = Number(info.choices["passive.winds"]) || 0;
+            if (n) builder.addMultiplier("air", 5 * n);
+        },
+        notes: ["Gain a stack per 5 ft moved with a Move Action or dash (use +)."],
     },
 };

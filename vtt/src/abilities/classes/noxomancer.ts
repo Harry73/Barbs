@@ -1,4 +1,5 @@
-/** Noxomancer abilities. See ../catalog.ts for conventions. */
+/** Noxomancer abilities and passive. See ../catalog.ts for conventions. */
+import type { PassiveAutomation } from "../../passives/types.ts";
 import { around, burst, count, pick, spell, status, weaken } from "../helpers.ts";
 import type { AbilityAutomation } from "../types.ts";
 
@@ -86,5 +87,12 @@ export const AUTOMATION: Record<string, AbilityAutomation> = {
             ],
         }),
         summonActions: { Claw: { attack: spell("4d10", "dark", { scaling: "none" }) }, "Drink potion": { notes: ["Drinks a carried potion."] } },
+    },
+};
+
+/** Noxomancer's class passive. */
+export const PASSIVES: Record<string, PassiveAutomation> = {
+    "Noxomancer/Neverending Nightmare": {
+        notes: ["When a non-curse condition you inflicted ends on an enemy, they gain a curse (automatic)."],
     },
 };

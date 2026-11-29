@@ -15,7 +15,7 @@ Object.assign(globalThis, { foundry, CONFIG: { Actor: { dataModels: {} }, Item: 
 const vite = await createServer({ server: { middlewareMode: true }, appType: "custom", logLevel: "error" });
 try {
     const { ABILITY_AUTOMATION } = await vite.ssrLoadModule("/src/abilities/catalog.ts");
-    const { PASSIVE_AUTOMATION } = await vite.ssrLoadModule("/src/passives/catalog.ts");
+    const { PASSIVE_AUTOMATION } = await vite.ssrLoadModule("/src/passives/index.ts");
     const rulebook = path.resolve(import.meta.dirname, "..", "..", "rulebook");
     const abilities = JSON.parse(fs.readFileSync(path.join(rulebook, "abilities.json"), "utf8")) as {
         class: string;

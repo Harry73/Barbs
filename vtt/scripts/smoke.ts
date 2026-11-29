@@ -536,7 +536,7 @@ try {
     const validAreas = new Set(["square", "circle", "cone", "line", "battlefield"]);
     const validTypes = new Set(["physical", "psychic", "healing", ...ELEMENTS]);
     const formulaShape = /^[\d\sdU+*/(){}kh,.@a-z-]+$/i;
-    const { PASSIVE_AUTOMATION } = await vite.ssrLoadModule("/src/passives/catalog.ts");
+    const { PASSIVE_AUTOMATION } = await vite.ssrLoadModule("/src/passives/index.ts");
     const passiveResources = new Set(
         Object.values(PASSIVE_AUTOMATION as Record<string, any>).flatMap((p) => (p.resources ?? []).map((r: any) => r.key)),
     );

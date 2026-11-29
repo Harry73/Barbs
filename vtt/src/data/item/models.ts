@@ -299,7 +299,7 @@ function definePassiveSchema() {
 
 /**
  * A class passive. Characters get one automatically with their first ability in a class. What it can do (resources,
- * roll bonuses, sheet actions) comes from src/passives/catalog.ts, keyed by "Class/Passive".
+ * roll bonuses, sheet actions) comes from the class's file in src/abilities/classes/ (`PASSIVES`), keyed by "Class/Passive".
  */
 export class PassiveModel extends foundry.abstract.TypeDataModel<
     ReturnType<typeof definePassiveSchema>,

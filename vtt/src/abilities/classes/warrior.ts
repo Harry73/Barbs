@@ -1,4 +1,5 @@
-/** Warrior abilities. See ../catalog.ts for conventions. */
+/** Warrior abilities and passive. See ../catalog.ts for conventions. */
+import type { PassiveAutomation } from "../../passives/types.ts";
 import { around, battlefield, bleed, cone, count, damageIncrease, line, pick, stat, statPercent, status, strike, vulnerable } from "../helpers.ts";
 import type { AbilityAutomation } from "../types.ts";
 import { BLOCK_NOTE, blockFor } from "./shared.ts";
@@ -90,5 +91,20 @@ export const AUTOMATION: Record<string, AbilityAutomation> = {
                 : ctx.choices.mode === "drag"
                   ? ["Dash to the targeted ally, then dash 20 ft more dragging them; they lose their reaction if they still have one."]
                   : ["Dash to the targeted ally first; you're both knocked prone."],
+    },
+};
+
+function countBuffs(actor: Actor.Implementation): number {
+    return [...actor.allApplicableEffects()].filter((e) => e.active && (e.system as unknown as { category?: string }).category === "buff").length;
+}
+
+/** Warrior's class passive. */
+export const PASSIVES: Record<string, PassiveAutomation> = {
+    "Warrior/Warleader": {
+        rollHook: (builder, info) => {
+            const buffs = countBuffs(info.actor);
+            if (buffs && info.rollType === "physical") builder.addMultiplier("physical", 25 * buffs);
+        },
+        notes: ["End a buff as a free action on your turn to give an ally's next attack +25% damage."],
     },
 };

@@ -1,4 +1,5 @@
-/** Mistguard abilities. See ../catalog.ts for conventions. */
+/** Mistguard abilities and passive. See ../catalog.ts for conventions. */
+import type { PassiveAutomation } from "../../passives/types.ts";
 import { action, around, blockSpec, cone, count, spell, spend, stat, yesNo } from "../helpers.ts";
 import type { AbilityAutomation } from "../types.ts";
 
@@ -61,5 +62,12 @@ export const AUTOMATION: Record<string, AbilityAutomation> = {
         area: around(20, "allies"),
         target: [{ name: "Cold Shoulder", category: "buff", description: "<p>5 ft aura: enemies entering or leaving it have a 50% chance of becoming Frozen.</p>" }],
         notes: ["When an enemy enters or leaves an ally's aura, roll d100: 50 or less and they're Frozen."],
+    },
+};
+
+/** Mistguard's class passive. */
+export const PASSIVES: Record<string, PassiveAutomation> = {
+    "Mistguard/Eerie Mists": {
+        notes: ["Conditions you apply also apply an irresistible, non-stacking Weaken of 10% per condition on the target (automatic)."],
     },
 };

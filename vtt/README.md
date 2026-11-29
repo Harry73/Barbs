@@ -14,14 +14,15 @@ src/                TypeScript sources, bundled by Vite into dist/barbs.mjs
   config.ts         Rules data: attributes, stat formulas, skill ranks, statuses, modifier kinds
   data/             TypeDataModels for actors, items, and ActiveEffects
   documents/        Actor document class (rolls, rests)
-  abilities/        Ability automation: classes/<class>.ts (per-ability entries, one file per class), catalog.ts
+  abilities/        Ability automation: classes/<class>.ts (one file per class: its abilities and its passive), catalog.ts
                     (the combined table), use.ts (executor)
   rolls/attack.ts   Attack/heal roll builder (the old Roll20 `Roll` object)
   rules/            Pure rules math (damage, crits, reduction, death) with no Foundry deps
   effects/apply.ts  Applying damage, healing, and effects to a target
   chat/card.ts      Ability/attack chat cards and their Apply buttons
   chat/undo.ts      Undo records on messages and reversing them
-  passives/         Class passives: catalog.ts (per-passive automation), index.ts (granting, resources)
+  passives/         Class passives' machinery: index.ts (granting, resources, rests), helpers.ts; each passive's
+                    automation is in its class's file (abilities/classes/<class>.ts, `PASSIVES`)
   summons.ts        Creating and dismissing summoned creatures (on the GM's client)
   socket.ts         Relays target-side and GM-only actions to the GM's client
   sheets/           Character, item, and effect config sheets (ApplicationV2 + Handlebars)
@@ -167,7 +168,7 @@ ally buff and enemy slow) go only to that side, by token disposition. "Half dama
 ## Passives
 
 Adding a character's first ability in a class also adds that class's passive (from the Classes compendium). Passives
-are listed on the Abilities tab, and their controls are on the Actions tab, with whatever their automation tracks (`src/passives/catalog.ts`, keyed `"Class/Passive"`):
+are listed on the Abilities tab, and their controls are on the Actions tab, with whatever their automation tracks (`PASSIVES` in each class's file in `src/abilities/classes/`, keyed `"Class/Passive"`):
 
 - **Resources** (Spotting, Ki, Hunter stacks, banked Healing Mana) with +/- controls; some gain each turn or reset at the
   end of combat or on a short or long rest (a long rest counts as a short one too). Ability dialogs can spend them (`choice.resource`), and costs can be paid in them.
@@ -179,10 +180,10 @@ are listed on the Abilities tab, and their controls are on the Actions tab, with
 - **Monk mastery**: each monk passive raises dU (d4 → d6 → ... → d20) and base combo chance; abilities tagged "combo"
   roll combo on their card.
 
-**Vastwood Sovereignty** (`src/passives/sovereignty.ts`, `src/chat/reroll.ts`): "Activate" on the Actions tab (a Major
+**Vastwood Sovereignty** (`src/abilities/classes/vastwood-knight.ts`, `src/chat/reroll.ts`): "Activate" on the Actions tab (a Major
 Action, once per short rest) puts a "Vastwood Sovereignty" effect on the knight for an hour; the forest/court part,
 where it's simply on, is left to the table. While it's on, abilities' damage dice are one size bigger (the monk dice
-ladder, up to d20), skill check modifiers count as 0 if negative and 50% more if positive, and the Vastwood Knight
+ladder, up to d20), skill check modifiers count as 0 if negative and 50% more (rounded to the nearest) if positive, and the Vastwood Knight
 abilities that "cost half stamina/mana when Vastwood Sovereignty is active" do, without asking. Rerolls: right-click your attack card or skill check in chat and
 pick **Reroll dice**. It lists the roll's dice; each one you tick is rolled again and the higher result kept, once per
 die. A card is drawn again with the new damage (cards keep what they were drawn from in `flags.barbs.render` for

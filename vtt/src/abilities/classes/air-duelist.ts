@@ -1,4 +1,5 @@
-/** Air Duelist abilities. See ../catalog.ts for conventions. */
+/** Air Duelist abilities and passive. See ../catalog.ts for conventions. */
+import type { PassiveAutomation } from "../../passives/types.ts";
 import { note, onHit, spell, square, status, strike } from "../helpers.ts";
 import type { AbilityAutomation } from "../types.ts";
 
@@ -53,5 +54,19 @@ export const AUTOMATION: Record<string, AbilityAutomation> = {
         attack: strike("6d8"),
         target: [status("crippled", { duration: "1 minute" })],
         notes: ["Flying enemies take 100% increased damage (apply twice), can't evade this, and are also Knocked Prone."],
+    },
+};
+
+/** Air Duelist's class passive. */
+export const PASSIVES: Record<string, PassiveAutomation> = {
+    "Air Duelist/Whirlwind Quiver": {
+        resources: [{ key: "arrows", label: "Whirlwind Arrows", max: 2, resetOn: ["combatEnd"] }],
+        afterUse: async (info, p) => {
+            if (!info.tags.includes("spell") || !info.result?.totals.air) return;
+            const { adjustResource } = await import("../../passives/index.ts");
+            const delta = await adjustResource(p.actor, "arrows", 1);
+            return delta ? [delta] : [];
+        },
+        notes: ["Once per turn, air spell damage grants an arrow. Bow attacks with one are a free action."],
     },
 };

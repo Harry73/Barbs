@@ -1,4 +1,5 @@
-/** Luxomancer abilities. See ../catalog.ts for conventions. */
+/** Luxomancer abilities and passive. See ../catalog.ts for conventions. */
+import type { PassiveAutomation } from "../../passives/types.ts";
 import { line, onHit, spell, yesNo } from "../helpers.ts";
 import type { AbilityAutomation } from "../types.ts";
 
@@ -24,5 +25,21 @@ export const AUTOMATION: Record<string, AbilityAutomation> = {
         choices: [{ key: "mana", label: "Banked Healing Mana to spend", type: "number", default: 0, min: 0, resource: "healingMana" }],
         heal: (ctx) => ({ formula: String(Number(ctx.choices.mana) || 0) }),
         notes: ["Distribute the healing among any number of targets in range: apply to each and undo/adjust, or apply to one."],
+    },
+};
+
+/** Luxomancer's class passive. */
+export const PASSIVES: Record<string, PassiveAutomation> = {
+    "Luxomancer/Guiding Light": {
+        resources: [{ key: "healingMana", label: "Healing Mana", resetOn: ["combatEnd"] }],
+        afterUse: async (info, p) => {
+            if (!info.tags.includes("attack") || !info.manaPaid) return;
+            // Lightbolt banks 100% of its cost; every other attack spell banks half.
+            const banked = info.abilityName === "Lightbolt" ? info.manaPaid : Math.floor(info.manaPaid / 2);
+            const { adjustResource } = await import("../../passives/index.ts");
+            const delta = await adjustResource(p.actor, "healingMana", banked);
+            return delta ? [delta] : [];
+        },
+        notes: ["Healing Mana can only be spent on Restoration spells, and dumps at the end of combat."],
     },
 };

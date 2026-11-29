@@ -1,6 +1,6 @@
 import { SYSTEM_ID } from "../config.ts";
 import { isTurnDuration, parseDuration } from "../effects/apply.ts";
-import { abilityKey } from "./catalog.ts";
+import { abilityKey } from "./keys.ts";
 import type { ContextData } from "./context.ts";
 import type { EffectSpec } from "./types.ts";
 

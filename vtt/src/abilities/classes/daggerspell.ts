@@ -1,5 +1,6 @@
-/** Daggerspell abilities. See ../catalog.ts for conventions. */
+/** Daggerspell abilities and passive. See ../catalog.ts for conventions. */
 import type { DamageType } from "../../config.ts";
+import type { PassiveAutomation } from "../../passives/types.ts";
 import { count, elementChoice, note, pick, spell, square, stat, status, strike, yesNo } from "../helpers.ts";
 import type { AbilityAutomation } from "../types.ts";
 
@@ -75,5 +76,35 @@ export const AUTOMATION: Record<string, AbilityAutomation> = {
         area: square(25),
         attack: (ctx) => spell("12d8", ctx.choices.element as DamageType),
         notes: ["Leaves a field for 30 seconds where spells cast by others count toward Ritual Dagger."],
+    },
+};
+
+/** Daggerspell's class passive. */
+export const PASSIVES: Record<string, PassiveAutomation> = {
+    "Daggerspell/Ritual Dagger": {
+        afterUse: async (info, p) => {
+            if (!info.tags.includes("spell")) return;
+            // Calling Card counts double; Witchbolt's free recasts count as 30 mana.
+            let mana = info.abilityName === "Witchbolt" && !info.manaPaid ? 30 : info.manaPaid;
+            if (info.abilityName === "Calling Card") mana *= 2;
+            const damage = Math.floor(mana / 2);
+            if (!damage) return;
+            const { applyEffectToActor } = await import("../../effects/apply.ts");
+            const { buildEffectData } = await import("../effects.ts");
+            await applyEffectToActor(
+                p.actor,
+                buildEffectData(
+                    {
+                        name: `Ritual Dagger (+${damage})`,
+                        category: "",
+                        singleUse: true,
+                        modifiers: [{ type: "damage", rollType: "physical", damageType: "physical", weapon: "shortblade", value: damage }],
+                    },
+                    { className: "Daggerspell", abilityName: "Ritual Dagger", img: "icons/svg/sword.svg", duration: "Endless" },
+                ),
+                { announce: false },
+            );
+        },
+        notes: ["Spells empower your next shortblade attack with on-hit physical damage equal to half the mana spent."],
     },
 };

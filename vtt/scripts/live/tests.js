@@ -996,7 +996,7 @@ test("Vastwood Sovereignty: a Major Action for an hour, bigger dice, skill modif
     await caster.skillCheck("Athletics", { dc: 1 });
     const check = await until(() => game.messages.contents.find((m) => m.timestamp >= t0 && m.getFlag("barbs", "skillCheck")), "the skill check");
     const strTotal = caster.system.derived.attributes.str.total;
-    assert(check.rolls[0].formula.includes(`Vastwood Sovereignty: ${strTotal} → ${Math.floor(strTotal * 1.5)}`), `the modifier: ${check.rolls[0].formula}`);
+    assert(check.rolls[0].formula.includes(`Vastwood Sovereignty: ${strTotal} → ${Math.round(strTotal * 1.5)}`), `the modifier: ${check.rolls[0].formula}`);
     const d100 = check.rolls[0].dice[0].results[0].result;
     await tickingEverything(async () => (await contextMenu(check, "Reroll dice")).click());
     await until(() => game.messages.get(check.id).rolls[0].dice[0].results[0].barbsRerolled, "the d100 rerolled");

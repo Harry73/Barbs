@@ -1,4 +1,5 @@
-/** Pinpoint Monk abilities. See ../catalog.ts for conventions. */
+/** Pinpoint Monk abilities and passive. See ../catalog.ts for conventions. */
+import type { PassiveAutomation } from "../../passives/types.ts";
 import type { AttackResult } from "../../rolls/attack.ts";
 import { around, pick, status, weaken } from "../helpers.ts";
 import type { AbilityAutomation } from "../types.ts";
@@ -54,5 +55,13 @@ export const AUTOMATION: Record<string, AbilityAutomation> = {
     },
     "Pinpoint Monk/Move Like Lightning": {
         notes: ["Dash 25 ft (40 ft if you crit or completed a 3-ability combo this round, and you can cast it as a reaction until the round ends)."],
+    },
+};
+
+/** Pinpoint Monk's class passive. */
+export const PASSIVES: Record<string, PassiveAutomation> = {
+    "Pinpoint Monk/Precision Pummeling": {
+        monkMastery: true,
+        notes: ["Before an unarmed attack, you may convert up to half your crit chance to combo chance, or vice versa."],
     },
 };
