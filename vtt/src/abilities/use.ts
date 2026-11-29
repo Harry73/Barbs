@@ -619,8 +619,9 @@ export async function runAutomation(opts: RunOptions): Promise<void> {
                       rollOptions: result.rollOptions,
                       penetration: result.penetration,
                       trueDamage: !!attack?.trueDamage,
-                      // Only attacks aimed at someone can be dodged: not areas, drains, or "can't miss".
-                      evadable: !area && !result.cannotMiss && !attack?.trueDamage,
+                      // Only attacks aimed at someone can be dodged: not areas (unless the area is really an aimed attack
+                      // that passes through, like Ice Spear), drains, or "can't miss".
+                      evadable: (!area || !!area.evadable) && !result.cannotMiss && !attack?.trueDamage,
                       cannotMissAgainst: attack?.cannotMissAgainst,
                       unblockableChance: result.unblockableChance,
                       lifesteal: result.lifesteal,

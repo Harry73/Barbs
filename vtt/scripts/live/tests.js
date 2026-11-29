@@ -525,6 +525,31 @@ test("Evasion: a landed hit's roll is an icon on the damage message; a dodge get
     }
 });
 
+test("Ice Spear: everyone it hits rolls Evasion", async ({ caster, enemy1, enemy2, tokens }) => {
+    await enemy1.update({ "system.overrides.evasion": 100 });
+    await enemy2.update({ "system.overrides.evasion": 0 });
+    const spear = await learn(caster, "Cryomancer", "Ice Spear");
+    const original = canvas.regions.placeRegion;
+    canvas.regions.placeRegion = async (data) => {
+        const s0 = data.shapes[0];
+        const to = tokens.enemy2.center;
+        const rotation = Math.toDegrees(Math.atan2(to.y - s0.y, to.x - s0.x));
+        const inside = new Set([tokens.enemy1, tokens.enemy2].map((t) => `${t.center.x},${t.center.y}`));
+        return { shapes: [{ ...s0, rotation }], polygonTree: { testPoint: (p) => inside.has(`${p.x},${p.y}`) }, toObject: () => ({ ...data }) };
+    };
+    const t0 = Date.now();
+    try { await withChoices({}, () => caster.useAbility(spear)); } finally { canvas.regions.placeRegion = original; }
+    const card = await latestCard("Ice Spear", t0);
+    equal(card.getFlag("barbs", "card").damage.evadable, true, "the card is dodgeable");
+    const [b1, b2] = [health(enemy1), health(enemy2)];
+    await click(card, "applyAll", { shift: false });
+    await sleep(800);
+    equal(health(enemy1), b1, "Enemy 1 (100% Evasion) dodges");
+    assert(health(enemy2) < b2, "Enemy 2 (0% Evasion) is hit anyway: a dodge doesn't stop the spear");
+    const dodgedMsg = game.messages.contents.filter((m) => m.timestamp >= t0 && /dodges/.test(m.content)).at(-1);
+    assert(dodgedMsg, "Enemy 1's dodge is posted");
+});
+
 /* ---------- Runner ---------- */
 
 async function runTests(filter) {

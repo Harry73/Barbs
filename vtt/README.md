@@ -125,7 +125,8 @@ counts as dual wielding shields for the Sentinel's extra options, which only app
 
 There's no to-hit roll in Barbs; the defender dodges instead. Clicking **Apply** on a targeted attack rolls each
 target's Evasion, once per hit, lowered by the attack's Accuracy and any "reduce evasion" affix; dodged hits deal
-nothing. Areas, drains, and attacks that can't miss skip the roll, and shift-clicking Apply skips it for a GM ruling.
+nothing. Areas, drains, and attacks that can't miss skip the roll, except areas that are really an aimed attack passing through
+others (Ice Spear: everyone it hits rolls, and a dodge doesn't stop it), and shift-clicking Apply skips it for a GM ruling.
 Every percent chance rolls high, like a crit: 40% needs 61+ (`chanceCameUp` in `src/rules/damage-math.ts`). That's
 crit, unblockable, lethality, chance-based on-hit statuses ("25% chance to Stun"), triggers' chance, abilities' own odds,
 and the defender's Evasion and Condition Resist. Whether blocks apply is part of the roll: an Unblockable Chance is rolled once, with the attack, and

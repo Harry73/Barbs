@@ -213,7 +213,8 @@ export const ELEMENTAL: Record<string, AbilityAutomation> = {
     /* ---------- Cryomancer ---------- */
 
     "Cryomancer/Ice Spear": {
-        area: line(30),
+        // Aimed at a target, passing through enemies along the way: everyone it hits can dodge it.
+        area: { ...line(30), evadable: true },
         // Full damage to the aimed target, half to enemies along the path. Target the intended token before casting;
         // otherwise the farthest enemy in the line is treated as the target.
         attack: spell("6d8", "ice", {

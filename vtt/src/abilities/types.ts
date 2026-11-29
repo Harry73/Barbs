@@ -208,6 +208,11 @@ export interface AreaSpec {
     origin?: "caster" | "point";
     /** Who in the area gets targeted. Default "enemies". */
     affects?: "enemies" | "allies" | "all";
+    /**
+     * An attack aimed at a target that passes through others on the way (Ice Spear), rather than an area: everyone it
+     * hits rolls Evasion, and a dodge doesn't stop it reaching the rest. Areas otherwise can't be dodged.
+     */
+    evadable?: boolean;
     /** Extra line width per redirect off a mirror, in feet (Beam of Brilliance). */
     widthPerRedirect?: number;
     /** Leave the area on the map as a zone that acts on creatures in it (see src/zones.ts). Several = several behaviors. */
