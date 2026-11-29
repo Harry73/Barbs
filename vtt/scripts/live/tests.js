@@ -1075,6 +1075,25 @@ test("Shrapnel Shot: a Spotted target's damage taken splashes at half, all of it
     equal(shrapnel(r.t0).length, 0, "no shrapnel from an unspotted kill");
 });
 
+test("effect editor: Add bonus / trigger / action puts the cursor in the new row", async ({ caster }) => {
+    const [effect] = await caster.createEmbeddedDocuments("ActiveEffect", [{ name: "Focus Test", system: { modifiers: [] } }]);
+    const sheet = effect.sheet;
+    await sheet.render({ force: true });
+    try {
+        const add = async (action) => (await until(() => sheet.element?.querySelector(`[data-action="${action}"]`), action)).click();
+        await add("addModifier");
+        await until(() => document.activeElement?.matches?.('tr[data-index="0"] input.barbs-bonus-search'), "the new Bonus box focused");
+        await until(() => suggestions().length > 0, "its list open");
+        ui.autocomplete?.dismiss?.();
+        await add("addTrigger");
+        await until(() => document.activeElement?.matches?.('[data-trigger-index="0"] select[name$=".event"]'), "the new trigger's When focused");
+        await add("addAction");
+        await until(() => document.activeElement?.matches?.('[data-trigger-index="1"] input[name$=".label"]'), "the new action's label focused");
+    } finally {
+        await sheet.close();
+    }
+});
+
 /* ---------- Runner ---------- */
 
 async function runTests(filter) {

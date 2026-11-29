@@ -196,6 +196,9 @@ export class BarbsEffectConfig extends ActiveEffectConfig {
     /** Listeners the key pickers put on the document; replaced each render and dropped on close. */
     #pickerListeners: AbortController | null = null;
 
+    /** A field to put the cursor in once the sheet redraws (the row "Add bonus" just made). */
+    #focusAfterRender: string | null = null;
+
     protected override async _onRender(context: never, options: never): Promise<void> {
         await super._onRender(context, options);
         this.#pickerListeners?.abort();
@@ -284,6 +287,13 @@ export class BarbsEffectConfig extends ActiveEffectConfig {
         }
         const aura = this.element.querySelector<HTMLInputElement>('input[name="system.pulse.formula"]');
         if (aura) this.#attachCompletion(aura, ".", () => suggestions.formula);
+
+        if (this.#focusAfterRender) {
+            const field = this.element.querySelector<HTMLElement>(this.#focusAfterRender);
+            this.#focusAfterRender = null;
+            field?.scrollIntoView({ block: "nearest" });
+            field?.focus();
+        }
     }
 
     protected override _onClose(options: never): void {
@@ -445,6 +455,8 @@ export class BarbsEffectConfig extends ActiveEffectConfig {
         this.#open.bonuses = true;
         const modifiers = this.#currentModifiers();
         modifiers.push({ type: "stat", rollType: "all", damageType: "all", weapon: "", value: "", key: "" });
+        // The new row's Bonus box gets the cursor (and its list) once the sheet redraws with it.
+        this.#focusAfterRender = `tr[data-index="${modifiers.length - 1}"] input.barbs-bonus-search`;
         await this.submit({ updateData: { system: { modifiers } } } as never);
     }
 
@@ -458,6 +470,7 @@ export class BarbsEffectConfig extends ActiveEffectConfig {
         this.#open.triggers = true;
         const triggers = this.#currentTriggers();
         triggers.push({ ...BLANK_TRIGGER, event: "hit", action: "restore", type: "stamina" });
+        this.#focusAfterRender = `[data-trigger-index="${triggers.length - 1}"] select[name$=".event"]`;
         await this.submit({ updateData: { system: { triggers } } } as never);
     }
 
@@ -466,6 +479,7 @@ export class BarbsEffectConfig extends ActiveEffectConfig {
         this.#open.actions = true;
         const triggers = this.#currentTriggers();
         triggers.push({ ...BLANK_TRIGGER, event: "use", action: "grant", label: "" });
+        this.#focusAfterRender = `[data-trigger-index="${triggers.length - 1}"] input[name$=".label"]`;
         await this.submit({ updateData: { system: { triggers } } } as never);
     }
 
