@@ -29,8 +29,14 @@ export const AUTOMATION: Record<string, AbilityAutomation> = {
         notes: ["The rulebook says the 15 ft ring takes \"4d8 damage\" with no type; it's rolled as ice here."],
     },
     "Cryomancer/Flash Freeze": {
-        target: [status("frozen"), status("slowed")],
-        notes: ["Frozen goes on the target; Slowed goes on enemies adjacent to it. Applies a Frostbite stack even if resisted."],
+        // "Apply Frozen to a target in range, and apply Slow to any enemies adjacent to the target": Frozen on the first
+        // target, Slowed on the rest (target the main enemy first, then the ones next to it). Keyed apart, so neither
+        // replaces the other.
+        target: [
+            status("frozen", { key: "frozen", resolve: (target, spec, ctx) => (target.id === ctx.targets[0]?.id ? spec : null) }),
+            status("slowed", { key: "slowed", resolve: (target, spec, ctx) => (target.id !== ctx.targets[0]?.id ? spec : null) }),
+        ],
+        notes: ["Target the enemy to Freeze first, then any adjacent enemies to Slow. Applies a Frostbite stack even if resisted."],
     },
     "Cryomancer/Freezing Wind": {
         area: cone(60),
