@@ -649,13 +649,20 @@ export async function applyHit(
 }
 
 export async function applyHealingToActor(target: Actor.Implementation, amount: number, sourceName?: string): Promise<void> {
-    const before = (target.system as unknown as CreatureModel).derived.resources.health.value;
+    const { value: before, max } = (target.system as unknown as CreatureModel).derived.resources.health;
     const { notes, undo } = await updateHealth(target, -Math.max(0, amount));
     const after = (target.system as unknown as CreatureModel).derived.resources.health.value;
+    const healed = after - before;
+    // Like a damage message's row: the healing as a chip, how it went on hover.
+    const style = DAMAGE_STYLES.healing;
+    const how = `${amount} healing: health ${before} → ${after}${healed < amount ? (after >= max ? ` (capped at ${max} max health)` : " (some went to Downed Health)") : ""}`;
     await postHealthMessage(
         target,
-        `<p>${esc(target.name)} is healed for <strong>${after - before}</strong>${sourceName ? ` by ${esc(sourceName)}` : ""} ` +
-            `(${before} → ${after}).</p>${notes.map((n) => `<p>${n}</p>`).join("")}`,
+        `<p>${esc(target.name)} is healed for <strong>${healed}</strong>${sourceName ? ` by ${esc(sourceName)}` : ""}.</p>` +
+            `<div class="card-damage"><div class="card-hit taken-hit"><div class="hit-summary">` +
+            `<span class="hit-parts"><span class="hit-part" style="--type-color: ${style.color}" data-tooltip="${esc(how)}"><i class="${style.icon}"></i>${healed}</span></span>` +
+            `<span class="hint">${before} → ${after}</span>` +
+            `</div></div></div>${notes.map((n) => `<p>${n}</p>`).join("")}`,
         undo,
     );
 }

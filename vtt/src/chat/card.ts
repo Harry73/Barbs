@@ -148,7 +148,7 @@ async function renderHits(result: AttackResult | null) {
     if (!result) return [];
     return Promise.all(
         result.hits.map(async (hit, index) => ({
-            label: result.hits.length > 1 ? `Hit ${index + 1}` : "",
+            label: result.hits.length > 1 ? `Hit ${index + 1}` : result.rollType === "healing" ? "Healing" : "Damage",
             total: hit.parts.reduce((sum, p) => sum + p.total, 0),
             // Core's chat log expands a .dice-roll on click.
             parts: await Promise.all(

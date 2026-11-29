@@ -23,7 +23,7 @@
   {{#*inline "hit"}}
   <div class="dice-roll card-hit {{#if hit.crit.isCrit}}is-crit{{/if}}" data-action="expandRoll">
     <div class="hit-summary">
-      <span class="hit-label">{{#if hit.label}}{{hit.label}}{{else}}Damage{{/if}}</span>
+      <span class="hit-label">{{hit.label}}</span>
       <span class="hit-parts">
         {{#each hit.parts as |p|}}<span class="hit-part" style="--type-color: {{p.color}}" data-tooltip="{{p.label}}"><i class="{{p.icon}}"></i>{{p.total}}</span>{{#unless @last}}<span class="plus">+</span>{{/unless}}{{/each}}
       </span>
