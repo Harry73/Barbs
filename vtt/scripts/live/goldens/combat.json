@@ -1,0 +1,751 @@
+{
+  "01 everyone at full": {
+    "who": {
+      "Sam": {
+        "health": "140/140",
+        "stamina": 140,
+        "mana": 140,
+        "shielding": 0,
+        "statuses": [],
+        "effects": []
+      },
+      "Cara": {
+        "health": "140/140",
+        "stamina": 140,
+        "mana": 180,
+        "shielding": 0,
+        "statuses": [],
+        "effects": []
+      },
+      "Sid": {
+        "health": "140/140",
+        "stamina": 140,
+        "mana": 140,
+        "shielding": 0,
+        "statuses": [],
+        "effects": []
+      },
+      "Imp": {
+        "health": "80/80",
+        "stamina": 100,
+        "mana": 100,
+        "shielding": 0,
+        "statuses": [],
+        "effects": []
+      },
+      "Brute": {
+        "health": "150/150",
+        "stamina": 100,
+        "mana": 100,
+        "shielding": 0,
+        "statuses": [],
+        "effects": []
+      },
+      "Wraith": {
+        "health": "100/100",
+        "stamina": 100,
+        "mana": 100,
+        "shielding": 0,
+        "statuses": [],
+        "effects": []
+      }
+    },
+    "chat": []
+  },
+  "02 Sam: Spot the Imp, Shrapnel Shot it, apply the splash": {
+    "who": {
+      "Sam": {
+        "health": "140/140",
+        "stamina": 95,
+        "mana": 140,
+        "shielding": 0,
+        "statuses": [],
+        "effects": []
+      },
+      "Cara": {
+        "health": "140/140",
+        "stamina": 140,
+        "mana": 180,
+        "shielding": 0,
+        "statuses": [],
+        "effects": []
+      },
+      "Sid": {
+        "health": "140/140",
+        "stamina": 140,
+        "mana": 140,
+        "shielding": 0,
+        "statuses": [],
+        "effects": []
+      },
+      "Imp": {
+        "health": "57/80",
+        "stamina": 100,
+        "mana": 100,
+        "shielding": 0,
+        "statuses": [
+          "spotted"
+        ],
+        "effects": [
+          "Spotted"
+        ]
+      },
+      "Brute": {
+        "health": "150/150",
+        "stamina": 100,
+        "mana": 100,
+        "shielding": 0,
+        "statuses": [],
+        "effects": []
+      },
+      "Wraith": {
+        "health": "88/100",
+        "stamina": 100,
+        "mana": 100,
+        "shielding": 0,
+        "statuses": [],
+        "effects": []
+      }
+    },
+    "chat": [
+      "Imp is affected by Spotted from Sam's Spotter.",
+      "Shrapnel Shot Sniper · Shooting · Tier 3 Damage 26 26 Physical 26 6d8 26 7 2 2 2 8 5 Crit 10%, needs 91+: rolled 59 1d100 59 59",
+      "Imp takes 23 damage from Sam's Shrapnel Shot.23",
+      "Shrapnel Shrapnel Shot · Imp is Spotted: half of the damage it took 12 physical to each enemy within 20 ft of Imp: Brute, Wraith. Their own defenses apply.",
+      "Brute takes 0 damage from Sam's Shrapnel Shot (shrapnel).0",
+      "Wraith takes 12 damage from Sam's Shrapnel Shot (shrapnel).12"
+    ]
+  },
+  "03 Cara: Flash Freeze the Brute, Slowing the Wraith beside it": {
+    "who": {
+      "Sam": {
+        "health": "140/140",
+        "stamina": 95,
+        "mana": 140,
+        "shielding": 0,
+        "statuses": [],
+        "effects": []
+      },
+      "Cara": {
+        "health": "140/140",
+        "stamina": 140,
+        "mana": 165,
+        "shielding": 0,
+        "statuses": [],
+        "effects": []
+      },
+      "Sid": {
+        "health": "140/140",
+        "stamina": 140,
+        "mana": 140,
+        "shielding": 0,
+        "statuses": [],
+        "effects": []
+      },
+      "Imp": {
+        "health": "57/80",
+        "stamina": 100,
+        "mana": 100,
+        "shielding": 0,
+        "statuses": [
+          "spotted"
+        ],
+        "effects": [
+          "Spotted"
+        ]
+      },
+      "Brute": {
+        "health": "150/150",
+        "stamina": 100,
+        "mana": 100,
+        "shielding": 0,
+        "statuses": [
+          "frozen"
+        ],
+        "effects": [
+          "Frozen"
+        ]
+      },
+      "Wraith": {
+        "health": "88/100",
+        "stamina": 100,
+        "mana": 100,
+        "shielding": 0,
+        "statuses": [
+          "slowed"
+        ],
+        "effects": [
+          "Slowed"
+        ]
+      }
+    },
+    "chat": [
+      "Flash Freeze Cryomancer · Chilling · Tier 1 Applies FrozenSlowed Target the enemy to Freeze first, then any adjacent enemies to Slow. Applies a Frostbite stack even if resisted.",
+      "Brute: Cara's Flash FreezeConditionsFrozen [43]",
+      "Wraith: Cara's Flash FreezeConditionsSlowed [19]"
+    ]
+  },
+  "04 Sid: Rapid Shields on Sam": {
+    "who": {
+      "Sam": {
+        "health": "140/140",
+        "stamina": 95,
+        "mana": 140,
+        "shielding": 0,
+        "statuses": [],
+        "effects": [
+          "Rapid Shields (block)"
+        ]
+      },
+      "Cara": {
+        "health": "140/140",
+        "stamina": 140,
+        "mana": 165,
+        "shielding": 0,
+        "statuses": [],
+        "effects": []
+      },
+      "Sid": {
+        "health": "140/140",
+        "stamina": 110,
+        "mana": 140,
+        "shielding": 0,
+        "statuses": [],
+        "effects": []
+      },
+      "Imp": {
+        "health": "57/80",
+        "stamina": 100,
+        "mana": 100,
+        "shielding": 0,
+        "statuses": [
+          "spotted"
+        ],
+        "effects": [
+          "Spotted"
+        ]
+      },
+      "Brute": {
+        "health": "150/150",
+        "stamina": 100,
+        "mana": 100,
+        "shielding": 0,
+        "statuses": [
+          "frozen"
+        ],
+        "effects": [
+          "Frozen"
+        ]
+      },
+      "Wraith": {
+        "health": "88/100",
+        "stamina": 100,
+        "mana": 100,
+        "shielding": 0,
+        "statuses": [
+          "slowed"
+        ],
+        "effects": [
+          "Slowed"
+        ]
+      }
+    },
+    "chat": [
+      "Rapid Shields Sentinel · Stalwart · Tier 2 Applies Rapid Shields (block) Blocks every hit of a multi-hit attack. For each hit blocked, you may autoattack the attacker as a free reaction.Cast before the attack's damage is applied; applying it uses the block up.",
+      "Sam: Sid's Rapid ShieldsEffectsRapid Shields (block)"
+    ]
+  },
+  "05 the Brute's turn starts": {
+    "who": {
+      "Sam": {
+        "health": "140/140",
+        "stamina": 95,
+        "mana": 140,
+        "shielding": 0,
+        "statuses": [],
+        "effects": [
+          "Rapid Shields (block)"
+        ]
+      },
+      "Cara": {
+        "health": "140/140",
+        "stamina": 140,
+        "mana": 165,
+        "shielding": 0,
+        "statuses": [],
+        "effects": []
+      },
+      "Sid": {
+        "health": "140/140",
+        "stamina": 110,
+        "mana": 140,
+        "shielding": 0,
+        "statuses": [],
+        "effects": []
+      },
+      "Imp": {
+        "health": "57/80",
+        "stamina": 100,
+        "mana": 100,
+        "shielding": 0,
+        "statuses": [
+          "spotted"
+        ],
+        "effects": [
+          "Spotted"
+        ]
+      },
+      "Brute": {
+        "health": "150/150",
+        "stamina": 100,
+        "mana": 100,
+        "shielding": 0,
+        "statuses": [
+          "frostbite",
+          "frozen"
+        ],
+        "effects": [
+          "Frostbite",
+          "Frozen"
+        ]
+      },
+      "Wraith": {
+        "health": "88/100",
+        "stamina": 100,
+        "mana": 100,
+        "shielding": 0,
+        "statuses": [
+          "slowed"
+        ],
+        "effects": [
+          "Slowed"
+        ]
+      }
+    },
+    "chat": []
+  },
+  "06 the Brute clubs Sam": {
+    "who": {
+      "Sam": {
+        "health": "140/140",
+        "stamina": 95,
+        "mana": 140,
+        "shielding": 0,
+        "statuses": [],
+        "effects": []
+      },
+      "Cara": {
+        "health": "140/140",
+        "stamina": 140,
+        "mana": 165,
+        "shielding": 0,
+        "statuses": [],
+        "effects": []
+      },
+      "Sid": {
+        "health": "140/140",
+        "stamina": 110,
+        "mana": 140,
+        "shielding": 0,
+        "statuses": [],
+        "effects": []
+      },
+      "Imp": {
+        "health": "57/80",
+        "stamina": 100,
+        "mana": 100,
+        "shielding": 0,
+        "statuses": [
+          "spotted"
+        ],
+        "effects": [
+          "Spotted"
+        ]
+      },
+      "Brute": {
+        "health": "150/150",
+        "stamina": 100,
+        "mana": 100,
+        "shielding": 0,
+        "statuses": [
+          "frostbite",
+          "frozen"
+        ],
+        "effects": [
+          "Frostbite",
+          "Frozen"
+        ]
+      },
+      "Wraith": {
+        "health": "88/100",
+        "stamina": 100,
+        "mana": 100,
+        "shielding": 0,
+        "statuses": [
+          "slowed"
+        ],
+        "effects": [
+          "Slowed"
+        ]
+      }
+    },
+    "chat": [
+      "Club Weapon attack Damage 12 12 Physical 12 2d8 12 4 8 Crit 0%, needs 101+: rolled 23 1d100 23 23",
+      "Sam takes 0 damage from Brute's Club (fully blocked by Rapid Shields (block)).no damage"
+    ]
+  },
+  "07 round 2 starts": {
+    "who": {
+      "Sam": {
+        "health": "140/140",
+        "stamina": 95,
+        "mana": 140,
+        "shielding": 0,
+        "statuses": [],
+        "effects": []
+      },
+      "Cara": {
+        "health": "140/140",
+        "stamina": 140,
+        "mana": 165,
+        "shielding": 0,
+        "statuses": [],
+        "effects": []
+      },
+      "Sid": {
+        "health": "140/140",
+        "stamina": 110,
+        "mana": 140,
+        "shielding": 0,
+        "statuses": [],
+        "effects": []
+      },
+      "Imp": {
+        "health": "57/80",
+        "stamina": 100,
+        "mana": 100,
+        "shielding": 0,
+        "statuses": [
+          "spotted"
+        ],
+        "effects": [
+          "Spotted"
+        ]
+      },
+      "Brute": {
+        "health": "150/150",
+        "stamina": 100,
+        "mana": 100,
+        "shielding": 0,
+        "statuses": [
+          "frostbite",
+          "frozen"
+        ],
+        "effects": [
+          "Frostbite",
+          "Frozen"
+        ]
+      },
+      "Wraith": {
+        "health": "88/100",
+        "stamina": 100,
+        "mana": 100,
+        "shielding": 0,
+        "statuses": [
+          "frostbite",
+          "slowed"
+        ],
+        "effects": [
+          "Frostbite",
+          "Slowed"
+        ]
+      }
+    },
+    "chat": []
+  },
+  "08 Sam: Bola Shot the Wraith": {
+    "who": {
+      "Sam": {
+        "health": "140/140",
+        "stamina": 60,
+        "mana": 140,
+        "shielding": 0,
+        "statuses": [],
+        "effects": []
+      },
+      "Cara": {
+        "health": "140/140",
+        "stamina": 140,
+        "mana": 165,
+        "shielding": 0,
+        "statuses": [],
+        "effects": []
+      },
+      "Sid": {
+        "health": "140/140",
+        "stamina": 110,
+        "mana": 140,
+        "shielding": 0,
+        "statuses": [],
+        "effects": []
+      },
+      "Imp": {
+        "health": "57/80",
+        "stamina": 100,
+        "mana": 100,
+        "shielding": 0,
+        "statuses": [
+          "spotted"
+        ],
+        "effects": [
+          "Spotted"
+        ]
+      },
+      "Brute": {
+        "health": "150/150",
+        "stamina": 100,
+        "mana": 100,
+        "shielding": 0,
+        "statuses": [
+          "frostbite",
+          "frozen"
+        ],
+        "effects": [
+          "Frostbite",
+          "Frozen"
+        ]
+      },
+      "Wraith": {
+        "health": "74/100",
+        "stamina": 100,
+        "mana": 100,
+        "shielding": 0,
+        "statuses": [
+          "frostbite",
+          "slowed"
+        ],
+        "effects": [
+          "Frostbite",
+          "Slowed"
+        ]
+      }
+    },
+    "chat": [
+      "Bola Shot Sniper · Improvising · Tier 3 Damage 14 14 Physical 14 4d8 14 4 1 1 8 Crit 10%, needs 91+: rolled 72 1d100 72 72 On hit Slowed",
+      "Wraith takes 14 damage from Sam's Bola Shot.14ConditionsSlowed [49]"
+    ]
+  },
+  "09 Cara: Shatter the Brute": {
+    "who": {
+      "Sam": {
+        "health": "140/140",
+        "stamina": 60,
+        "mana": 140,
+        "shielding": 0,
+        "statuses": [],
+        "effects": []
+      },
+      "Cara": {
+        "health": "140/140",
+        "stamina": 140,
+        "mana": 115,
+        "shielding": 0,
+        "statuses": [],
+        "effects": []
+      },
+      "Sid": {
+        "health": "140/140",
+        "stamina": 110,
+        "mana": 140,
+        "shielding": 0,
+        "statuses": [],
+        "effects": []
+      },
+      "Imp": {
+        "health": "57/80",
+        "stamina": 100,
+        "mana": 100,
+        "shielding": 0,
+        "statuses": [
+          "spotted"
+        ],
+        "effects": [
+          "Spotted"
+        ]
+      },
+      "Brute": {
+        "health": "101/150",
+        "stamina": 100,
+        "mana": 100,
+        "shielding": 0,
+        "statuses": [
+          "frostbite",
+          "slowed"
+        ],
+        "effects": [
+          "Frostbite",
+          "Slowed"
+        ]
+      },
+      "Wraith": {
+        "health": "74/100",
+        "stamina": 100,
+        "mana": 100,
+        "shielding": 0,
+        "statuses": [
+          "frostbite",
+          "slowed"
+        ],
+        "effects": [
+          "Frostbite",
+          "Slowed"
+        ]
+      }
+    },
+    "chat": [
+      "Shatter Cryomancer · Arctic · Tier 3 Damage 49 49 Ice 49 10d8 39 4 7 6 4 4 2 1 1 6 4 On hit Slowed Only targets that are Frozen. Repeats on an adjacent Frozen target; each target can only be hit once per cast.",
+      "Brute takes 49 damage from Cara's Shatter.49ConditionsSlowed"
+    ]
+  },
+  "10 Sid: Crossguard Guillotine the Imp": {
+    "who": {
+      "Sam": {
+        "health": "140/140",
+        "stamina": 60,
+        "mana": 140,
+        "shielding": 0,
+        "statuses": [],
+        "effects": []
+      },
+      "Cara": {
+        "health": "140/140",
+        "stamina": 140,
+        "mana": 115,
+        "shielding": 0,
+        "statuses": [],
+        "effects": []
+      },
+      "Sid": {
+        "health": "140/140",
+        "stamina": 95,
+        "mana": 140,
+        "shielding": 0,
+        "statuses": [],
+        "effects": []
+      },
+      "Imp": {
+        "health": "35/80",
+        "stamina": 100,
+        "mana": 100,
+        "shielding": 0,
+        "statuses": [
+          "spotted"
+        ],
+        "effects": [
+          "Spotted"
+        ]
+      },
+      "Brute": {
+        "health": "101/150",
+        "stamina": 100,
+        "mana": 100,
+        "shielding": 0,
+        "statuses": [
+          "frostbite",
+          "slowed"
+        ],
+        "effects": [
+          "Frostbite",
+          "Slowed"
+        ]
+      },
+      "Wraith": {
+        "health": "74/100",
+        "stamina": 100,
+        "mana": 100,
+        "shielding": 0,
+        "statuses": [
+          "frostbite",
+          "slowed"
+        ],
+        "effects": [
+          "Frostbite",
+          "Slowed"
+        ]
+      }
+    },
+    "chat": [
+      "Crossguard Guillotine Sentinel · Dauntless · Tier 1 Damage 25 25 Physical 25 4d10 25 4 4 7 10 Crit 10%, needs 91+: rolled 5 1d100 5 5 Blocks the attacks it reacts to.Crossguard Guillotine is used with a Shield, but you're holding Arming Sword. Bonuses for Shield attacks won't apply. (A weapon counts once it's equipped in a hand slot with a damage formula.)",
+      "Imp takes 22 damage from Sid's Crossguard Guillotine.22"
+    ]
+  },
+  "11 round 3 starts": {
+    "who": {
+      "Sam": {
+        "health": "140/140",
+        "stamina": 60,
+        "mana": 140,
+        "shielding": 0,
+        "statuses": [],
+        "effects": []
+      },
+      "Cara": {
+        "health": "140/140",
+        "stamina": 140,
+        "mana": 115,
+        "shielding": 0,
+        "statuses": [],
+        "effects": []
+      },
+      "Sid": {
+        "health": "140/140",
+        "stamina": 95,
+        "mana": 140,
+        "shielding": 0,
+        "statuses": [],
+        "effects": []
+      },
+      "Imp": {
+        "health": "35/80",
+        "stamina": 100,
+        "mana": 100,
+        "shielding": 0,
+        "statuses": [
+          "spotted"
+        ],
+        "effects": [
+          "Spotted"
+        ]
+      },
+      "Brute": {
+        "health": "101/150",
+        "stamina": 100,
+        "mana": 100,
+        "shielding": 0,
+        "statuses": [
+          "frostbite",
+          "slowed"
+        ],
+        "effects": [
+          "Frostbite ×2",
+          "Slowed"
+        ]
+      },
+      "Wraith": {
+        "health": "74/100",
+        "stamina": 100,
+        "mana": 100,
+        "shielding": 0,
+        "statuses": [
+          "frostbite",
+          "slowed"
+        ],
+        "effects": [
+          "Frostbite",
+          "Slowed"
+        ]
+      }
+    },
+    "chat": []
+  }
+}

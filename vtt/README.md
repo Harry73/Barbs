@@ -508,6 +508,23 @@ dialog answered for it (`withChoices`), clicks card buttons, and checks health a
 `canvas.regions.placeRegion` to point at chosen tokens. Scenes and actors the tests make are deleted afterwards; their
 chat messages are kept, to look at. Since `dist` is linked into Foundry, the page always runs the current build.
 
+Two **scenarios** (`scripts/live/scenarios.js`) run long fixed sequences and check the whole state after every step,
+both by hand (each step asserts what it should have changed) and against a golden file in `scripts/live/goldens/`,
+so anything that changed that shouldn't have fails too, with the paths that differ:
+
+- **Editing a character sheet** (`sheet-edits.json`): attributes, adding, editing and removing skills, adding,
+  wearing, editing and removing gear, learning and forgetting class abilities (and their passive), and a self-buff.
+  Each step records the derived numbers (level, attributes, every stat, resources), the items and effects, and what
+  the Stats, Skills, Inventory, Abilities, Effects, and Actions tabs actually show.
+- **A fixed two-round combat** (`combat.json`): three characters with full sheets (attributes, gear, a skill, class
+  abilities and passives) against three enemy stat blocks, with the dice seeded so every roll comes out the same.
+  Spotting, Shrapnel Shot's splash, Flash Freeze and Shatter, Frostbite stacking each turn, a Sentinel's block taking
+  an enemy's hit, Bola Shot, and the turn order, with Evasion and Condition Resist rolled for real. Each step records
+  everyone's health, resources, statuses, and effects, and what the chat said.
+
+A golden that doesn't exist yet is written from the run (read it before trusting it). After an intended change,
+re-record with `LIVE_UPDATE_GOLDENS=1 npm run live -- scenario` and read the diff before committing it.
+
 `npm run live -- --sweep [Class/]` casts every automated ability (or one class's) on a scratch scene with its default
 choices, aimed at the enemies, clicks everything its cards offer, undoes the cast, and lists the abilities that hit
 error notifications, console errors, throws, timeouts, or an undo that didn't restore resources (`scripts/live/
