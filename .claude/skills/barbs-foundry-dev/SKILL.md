@@ -1,6 +1,6 @@
 ---
 name: barbs-foundry-dev
-description: Develop and test the Barbs game system for Foundry VTT v14 (barbs/vtt). Use for any work on the system — abilities and their automation, effects, cards, sheets, rules — and for testing it, from tsc and the headless smoke test up to driving a live Foundry client in headless Chrome (live tests, the catalog sweep, screenshots). Covers the repo layout, the dev loop, Foundry v14 traps that have bitten this project, the system's architecture and rulings, and how to commit.
+description: Develop and test the Barbs game system for Foundry VTT v14 (barbs/vtt). Use for any work on the system — abilities and their automation, effects, cards, sheets, rules — and for testing it, from tsc and the headless smoke test up to driving a live Foundry client in headless Chrome (live tests, the catalog sweep, screenshots). Covers the repo layout, the dev loop, Foundry v14 traps that have bitten this project, and the system's architecture and rulings.
 ---
 
 # Barbs on Foundry VTT v14
@@ -136,11 +136,3 @@ Habits that have paid off here:
 - **Reading world data**: the world's LevelDB is locked while Foundry runs; copy `Data/worlds/<world>/data/<db>` to
   `/tmp` and read it with `classic-level` from `vtt/` (the dependency lives there). Remember Ian may be testing on the
   other machine, so this copy can be stale.
-
-## Commits
-
-- Separate commits per request; push right after committing, without asking:
-  `git -c credential.helper= -c 'credential.helper=!f() { echo username=Harry73; echo "password=$(gh auth token -h github.com -u Harry73)"; }; f' push https://Harry73@github.com/Harry73/Barbs.git master:master`
-  (author `Ian Patel <ian.patel@yahoo.com>` is in the repo config; the active `gh` account stays ian-patel_ddog).
-- Messages in Ian's voice (load `writing-like-me`): why first, then the mechanism, then honest caveats.
-- Update `vtt/README.md` (and `vtt/TODO.md`) in the same commit when behavior changes.
