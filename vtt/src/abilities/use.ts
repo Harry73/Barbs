@@ -599,8 +599,10 @@ export async function runAutomation(opts: RunOptions): Promise<void> {
                 (spec.name ?? opts.title) +
                 (spec.within !== undefined ? ` (within ${spec.within} ft)` : "") +
                 (spec.beyond !== undefined ? ` (beyond ${spec.beyond} ft)` : ""),
+            // The condition's own icon (status() specs carry it, Slowed's), else the ability's.
+            img: spec.img ?? opts.img,
         })),
-        extraEffects: extraEffects.map((data, index) => ({ index, label: String(data.name) })),
+        extraEffects: extraEffects.map((data, index) => ({ index, label: String(data.name), img: (data.img as string | undefined) ?? undefined })),
         tiers,
     };
     const cardFlags: Omit<CardFlags, "targets"> = {

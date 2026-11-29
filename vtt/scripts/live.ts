@@ -74,6 +74,11 @@ try {
         `(async () => { ${tests}\n return await runTests(${JSON.stringify(sweep ? "" : filter)}); })()`,
         10 * 60000,
     );
+    // A test can ask for screenshots of chat cards by leaving { file, selector } in window.SCREENSHOTS.
+    const shots = await page.evaluate<{ file: string; selector: string }[]>(`window.SCREENSHOTS ?? []`);
+    for (const shot of shots) {
+        await page.screenshot(shot.file, shot.selector).catch((err) => console.log(`screenshot ${shot.file}: ${err}`));
+    }
     for (const r of results) {
         console.log(`${r.ok ? "ok  " : "FAIL"} ${r.name} (${r.ms} ms)${r.error ? `\n     ${r.error.replace(/\n/g, "\n     ")}` : ""}`);
         if (!r.ok) failed++;

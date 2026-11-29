@@ -4,7 +4,7 @@
  * Cards carry everything the buttons need in flags, so applying damage or effects works from any client, any time
  * after the roll, without re-rolling or needing the caster's sheet open.
  */
-import { ELEMENTS, SYSTEM_ID } from "../config.ts";
+import { DAMAGE_STYLES, ELEMENTS, STATUSES, SYSTEM_ID } from "../config.ts";
 import { ABILITY_AUTOMATION, getAutomation } from "../abilities/catalog.ts";
 import { resolve, restoreContext, type ContextData } from "../abilities/context.ts";
 import { buildEffectData, type EffectSource } from "../abilities/effects.ts";
@@ -130,23 +130,28 @@ export interface CardContent {
     result?: AttackResult | null;
     notes?: string[];
     selfEffects?: string[];
-    targetEffects?: { index: number; label: string }[];
-    extraEffects?: { index: number; label: string }[];
+    targetEffects?: { index: number; label: string; img?: string }[];
+    extraEffects?: { index: number; label: string; img?: string }[];
     tiers?: { within: number; result: AttackResult }[];
 }
 
-const DAMAGE_LABELS: Record<string, string> = { healing: "Healing" };
+const styleOf = (type: string) => DAMAGE_STYLES[type] ?? { label: type.capitalize(), icon: "fa-solid fa-circle", color: "#666" };
 
+/**
+ * A card's hits for the template: each hit's total up front, with its damage types as colored chips ("17 ⚔ + 4 🌬"),
+ * and the dice and math per type when it's expanded. Types stay separate underneath, since defenses apply per type.
+ */
 async function renderHits(result: AttackResult | null) {
     if (!result) return [];
     return Promise.all(
         result.hits.map(async (hit, index) => ({
             label: result.hits.length > 1 ? `Hit ${index + 1}` : "",
-            // Each damage type renders like a core roll: click to expand its dice (core's chat log handles the toggle).
+            total: hit.parts.reduce((sum, p) => sum + p.total, 0),
+            // Core's chat log expands a .dice-roll on click.
             parts: await Promise.all(
                 hit.parts.map(async (p) => ({
                     type: p.type,
-                    label: DAMAGE_LABELS[p.type] ?? p.type.capitalize(),
+                    ...styleOf(p.type),
                     total: p.total,
                     formula: p.formula,
                     math:
@@ -160,6 +165,70 @@ async function renderHits(result: AttackResult | null) {
             crit: hit.crit ? { ...hit.crit, total: hit.crit.roll.total, tooltip: await hit.crit.roll.getTooltip() } : null,
         })),
     );
+}
+
+/**
+ * The roll's properties, as small icons with their details on hover: they matter, but they're worked out
+ * automatically when damage is applied, so they shouldn't take up the card.
+ */
+function rollProperties(result: AttackResult | null): { icon: string; label: string; tone?: string }[] {
+    if (!result || result.rollType === "healing") return [];
+    const out: { icon: string; label: string; tone?: string }[] = [];
+    const crits = result.hits.map((h) => h.crit).filter((c): c is NonNullable<typeof c> => !!c);
+    if (crits.length) {
+        const rolled = crits.map((c, i) => `${crits.length > 1 ? `hit ${i + 1}: ` : ""}${c.roll.total}${c.isCrit ? " (crit)" : ""}`).join(", ");
+        out.push({ icon: "fa-solid fa-star", label: `Crit chance ${crits[0].chance}% (needs ${crits[0].threshold}+): rolled ${rolled}`, tone: crits.some((c) => c.isCrit) ? "good" : "muted" });
+    }
+    if (result.accuracy) out.push({ icon: "fa-solid fa-crosshairs", label: `Accuracy ${result.accuracy > 0 ? "+" : ""}${result.accuracy}%: targets dodge with that much less Evasion` });
+    if (result.cannotMiss) out.push({ icon: "fa-solid fa-bullseye", label: "Can't miss: targets don't roll Evasion" });
+    const pen = result.penetration;
+    if ((pen.physical ?? 0) > 0) out.push({ icon: "fa-solid fa-shield-halved", label: `Armor penetration ${pen.physical}%` });
+    const elemental = ELEMENTS.map((e) => [e, pen[e] ?? 0] as const).filter(([, v]) => v > 0);
+    if (elemental.length) {
+        const same = elemental.length === ELEMENTS.length && elemental.every(([, v]) => v === elemental[0][1]);
+        out.push({
+            icon: "fa-solid fa-wand-magic-sparkles",
+            label: same ? `Magic penetration ${elemental[0][1]}%` : elemental.map(([e, v]) => `${styleOf(e).label} penetration ${v}%`).join("<br>"),
+        });
+    }
+    if (result.unblockable) {
+        const u = result.unblockable;
+        out.push({
+            icon: "fa-solid fa-shield-slash",
+            label: u.roll === null ? "Unblockable" : `Unblockable chance ${u.chance}%: rolled ${u.roll}, ${u.unblockable ? "blocks don't apply" : "blocks apply"}`,
+            tone: u.unblockable ? undefined : "muted",
+        });
+    }
+    if (result.lethality) {
+        const lethal = result.lethality.lethal.filter(Boolean).length;
+        out.push({
+            icon: "fa-solid fa-skull",
+            label: `Lethality ${result.lethality.chance}%: ${lethal ? `LETHAL${result.lethality.lethal.length > 1 ? ` (${lethal} of ${result.lethality.lethal.length} hits)` : ""}. The target dies instantly unless immune (players are).` : "not lethal"}`,
+            tone: lethal ? "bad" : "muted",
+        });
+    }
+    if (result.lifesteal) out.push({ icon: "fa-solid fa-heart-pulse", label: `Lifesteal ${result.lifesteal}%: applying damage heals the attacker for that much of it` });
+    const reduced = [
+        result.acReduction ? `${result.acReduction} less AC` : "",
+        result.evasionReduction ? `${result.evasionReduction}% less Evasion` : "",
+        result.crReduction ? `${result.crReduction}% less CR against its conditions` : "",
+    ].filter(Boolean);
+    if (reduced.length) out.push({ icon: "fa-solid fa-arrow-down", label: `For this attack, the target has ${reduced.join(", ")}` });
+    return out;
+}
+
+/** What the card inflicts, for its conditions section: the card's effects, passives' extras, and on-hit statuses. */
+function conditionList(content: CardContent, flags: Omit<CardFlags, "targets">): { name: string; img: string; tooltip: string; missed?: boolean }[] {
+    const statusImg = (id: string) => STATUSES.find((s) => s.id === id)?.img ?? "icons/svg/aura.svg";
+    return [
+        ...(content.targetEffects ?? []).map((e) => ({ name: e.label, img: e.img ?? content.img, tooltip: e.label })),
+        ...(content.extraEffects ?? []).map((e) => ({ name: e.label, img: e.img ?? "icons/svg/aura.svg", tooltip: e.label })),
+        ...(flags.statuses ?? []).map((s) => ({ name: s.name, img: (s.effect as { img?: string } | undefined)?.img ?? statusImg(s.id), tooltip: `${s.name}, from ${s.source}` })),
+        // Chance-based ones that didn't land, so it's clear they were rolled.
+        ...(content.result?.statusRolls ?? [])
+            .filter((r) => !r.landed)
+            .map((r) => ({ name: r.name, img: "icons/svg/aura.svg", tooltip: `${r.chance}% chance (${r.source}): rolled ${r.roll}, didn't land`, missed: true })),
+    ];
 }
 
 export async function postCard(
@@ -194,6 +263,8 @@ export async function postCard(
         distanceBonus: bonuses.length ? bonuses[0].formula.replace(/@distance/g, "distance") : null,
         distancePreview,
         total: result && result.hits.length > 1 ? Object.values(result.totals).reduce((a, b) => a + (b ?? 0), 0) : null,
+        properties: rollProperties(result),
+        conditions: conditionList(content, flags),
         notes: [...(content.notes ?? []), ...(result?.notes ?? [])],
         consumed: result?.consumed ?? [],
         // Always undoable, even with nothing to refund: striking the card out also removes its Apply buttons.

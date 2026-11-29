@@ -549,15 +549,183 @@
   padding: 0;
 }
 
+/*
+ * Hits: the total up front, each damage type as an icon and number in its color ("⚔17 + 🌬4 + 🔥3   24"), and the
+ * dice and math per type when expanded (core's chat log toggles .expanded on a .dice-roll).
+ */
+.barbs-chat-card .card-hit {
+  border: 1px solid var(--color-border, rgba(0, 0, 0, 0.25));
+  border-radius: 4px;
+  padding: 3px 6px;
+  cursor: pointer;
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.barbs-chat-card .card-hit.is-crit {
+  border-color: #b20088;
+  box-shadow: inset 0 0 0 1px #b20088;
+}
+
+.barbs-chat-card .hit-summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .barbs-chat-card .hit-label {
   font-size: 11px;
   font-weight: bold;
-  opacity: 0.8;
+  opacity: 0.7;
+  text-transform: uppercase;
+}
+
+.barbs-chat-card .hit-parts {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 4px;
+  font-size: 13px;
+}
+
+.barbs-chat-card .hit-part {
+  color: var(--type-color);
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+.barbs-chat-card .hit-part i {
+  margin-right: 2px;
+  font-size: 0.9em;
+}
+
+.barbs-chat-card .hit-parts .plus {
+  opacity: 0.5;
+}
+
+.barbs-chat-card .crit-badge {
+  font-size: 10px;
+  font-weight: bold;
+  color: #fff;
+  background: #b20088;
+  border-radius: 3px;
+  padding: 0 4px;
+}
+
+.barbs-chat-card .hit-total {
+  font-size: 20px;
+  font-weight: bold;
+  min-width: 2ch;
+  text-align: right;
+}
+
+.barbs-chat-card .hit-detail {
+  display: none;
+  margin-top: 3px;
+  font-size: 12px;
+}
+
+.barbs-chat-card .card-hit.expanded .hit-detail {
+  display: block;
+}
+
+.barbs-chat-card .part-detail {
+  border-left: 3px solid var(--type-color, #999);
+  padding-left: 4px;
+  margin: 2px 0;
+}
+
+.barbs-chat-card .part-detail .part-line i {
+  color: var(--type-color, inherit);
 }
 
 .barbs-chat-card .card-total {
+  display: flex;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: 6px;
   font-size: 12px;
-  margin: 0.25rem 0;
+  padding: 0 6px;
+}
+
+.barbs-chat-card .card-total strong {
+  font-size: 20px;
+}
+
+/* Roll properties (crit, accuracy, penetration, unblockable...): small squares, details on hover. */
+.barbs-chat-card .roll-properties {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin: 2px 0 4px;
+}
+
+.barbs-chat-card .roll-property {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--color-border, rgba(0, 0, 0, 0.3));
+  border-radius: 3px;
+  font-size: 11px;
+  background: rgba(255, 255, 255, 0.4);
+  cursor: help;
+}
+
+.barbs-chat-card .roll-property.muted {
+  opacity: 0.45;
+}
+
+.barbs-chat-card .roll-property.good {
+  color: #fff;
+  background: #2b8a3e;
+  border-color: #2b8a3e;
+}
+
+.barbs-chat-card .roll-property.bad {
+  color: #fff;
+  background: #c92a2a;
+  border-color: #c92a2a;
+}
+
+/* What the card inflicts: one chip per condition, with its icon. */
+.barbs-chat-card .card-conditions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+  margin: 4px 0;
+}
+
+.barbs-chat-card .card-conditions .section-label {
+  font-size: 11px;
+  font-weight: bold;
+  text-transform: uppercase;
+  opacity: 0.7;
+  margin-right: 2px;
+}
+
+.barbs-chat-card .condition-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  padding: 1px 6px 1px 2px;
+  border: 1px solid var(--color-border, rgba(0, 0, 0, 0.3));
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.4);
+}
+
+.barbs-chat-card .condition-chip img {
+  width: 16px;
+  height: 16px;
+  border: none;
+}
+
+.barbs-chat-card .condition-chip.missed {
+  opacity: 0.45;
+  text-decoration: line-through;
 }
 
 /* ---------- Effects panel (top right of the canvas) ---------- */

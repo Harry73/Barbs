@@ -162,8 +162,15 @@ export interface AttackResult {
     accuracy: number;
     /** Heal the attacker for this percent of the damage dealt. */
     lifesteal: number;
-    /** Chance the attack ignores blocks, percent (100 = can't be blocked). Rolled per target when damage is applied. */
+    /**
+     * Whether blocks apply, decided when the attack is rolled: 100 when it's unblockable (always, or because its chance
+     * rolled in), 0 otherwise. Applying damage takes it as given.
+     */
     unblockableChance: number;
+    /** The unblockable chance and its roll, for the card. Null when the attack has none. */
+    unblockable: { chance: number; roll: number | null; unblockable: boolean } | null;
+    /** Chance-based on-hit statuses and how their rolls went (the ones that landed are in `statuses`). */
+    statusRolls: { name: string; source: string; chance: number; roll: number; landed: boolean }[];
     /** "Can't miss": targets don't roll Evasion. */
     cannotMiss: boolean;
     /** Lethality: a hit that succeeds instantly kills the target. Null when the attack has none. */
@@ -909,23 +916,29 @@ export class AttackBuilder {
             if (delta) passiveDeltas.push(delta);
         }
 
-        // Chance-based on-hit statuses roll now; only the ones that land go on the card.
+        // Chance-based on-hit statuses roll now; only the ones that land go on the card's Apply.
+        const statusRolls: AttackResult["statusRolls"] = [];
         for (const { onHit, chance } of this.#chanceStatuses) {
             const roll = (await new Roll("1d100").evaluate()) as unknown as Roll;
             rolls.push(roll);
             const landed = (roll.total ?? 101) <= chance;
-            this.addNote(`${chance}% chance to inflict ${onHit.name} (${onHit.source}): rolled ${roll.total}, ${landed ? "inflicted" : "no"}.`);
+            statusRolls.push({ name: onHit.name, source: onHit.source, chance, roll: roll.total ?? 0, landed });
             if (landed) this.#statuses.push(onHit);
         }
 
-        // Accuracy, lethality, lifesteal, and unblockable only matter for attacks that deal damage.
+        // Accuracy, lethality, lifesteal, and unblockable only matter for attacks that deal damage. They're shown as the
+        // card's roll properties rather than notes.
         const damaging = this.rollType !== "healing" && Object.values(totals).some((v) => (v ?? 0) > 0);
         let lethality: AttackResult["lethality"] = null;
+        let unblockable: AttackResult["unblockable"] = null;
         if (damaging) {
-            if (this.#cannotMiss) this.addNote("Can't miss: targets don't roll Evasion.");
-            if (this.#accuracy) this.addNote(`Accuracy ${this.#accuracy > 0 ? "+" : ""}${this.#accuracy}%: targets dodge with that much less Evasion.`);
-            if (this.#unblockable >= 100) this.addNote("Unblockable: blocks don't apply to this attack.");
-            else if (this.#unblockable > 0) this.addNote(`Unblockable chance ${this.#unblockable}%: rolled against each target's block when damage is applied.`);
+            // Whether the attack can be blocked is part of the roll: decided now, once, not per target on Apply.
+            if (this.#unblockable >= 100) unblockable = { chance: 100, roll: null, unblockable: true };
+            else if (this.#unblockable > 0) {
+                const roll = (await new Roll("1d100").evaluate()) as unknown as Roll;
+                rolls.push(roll);
+                unblockable = { chance: this.#unblockable, roll: roll.total ?? 101, unblockable: (roll.total ?? 101) <= this.#unblockable };
+            }
             if (this.#lethality > 0) {
                 const lethal: boolean[] = [];
                 for (let i = 0; i < results.length; i++) {
@@ -934,18 +947,8 @@ export class AttackBuilder {
                     lethal.push((roll.total ?? 101) <= this.#lethality);
                 }
                 lethality = { chance: this.#lethality, lethal };
-                const hitsLethal = lethal.filter(Boolean).length;
-                this.addNote(
-                    hitsLethal
-                        ? `Lethality ${this.#lethality}%: <strong>LETHAL</strong>${results.length > 1 ? ` (${hitsLethal} of ${results.length} hits)` : ""}. The target dies instantly unless immune (players are).`
-                        : `Lethality ${this.#lethality}%: not lethal.`,
-                );
             }
-            if (this.#lifesteal) this.addNote(`Lifesteal ${this.#lifesteal}%: applying damage heals the attacker for that much of it.`);
-            if (this.#acReduction) this.addNote(`This attack: the target has ${this.#acReduction} less AC against it.`);
-            if (this.#evasionReduction) this.addNote(`This attack: the target has ${this.#evasionReduction}% less Evasion against it.`);
         }
-        if (this.#crReduction) this.addNote(`This attack: the target has ${this.#crReduction}% less CR against its conditions.`);
 
         if (Object.keys(totals).some((t) => t === "psychic")) {
             this.addNote("Psychic damage: make a Psionics: Offensive check.");
@@ -968,7 +971,9 @@ export class AttackBuilder {
             rolls,
             accuracy: damaging ? this.#accuracy : 0,
             lifesteal: damaging ? this.#lifesteal : 0,
-            unblockableChance: damaging ? Math.min(100, this.#unblockable) : 0,
+            unblockableChance: unblockable?.unblockable ? 100 : 0,
+            unblockable,
+            statusRolls,
             cannotMiss: this.#cannotMiss,
             lethality,
             acReduction: damaging ? this.#acReduction : 0,

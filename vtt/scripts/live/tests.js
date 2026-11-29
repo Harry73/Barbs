@@ -408,7 +408,7 @@ test("Analytical Shooter: Keep aiming on the Actions tab, then shoot", async ({ 
     target(tokens.enemy1);
     t0 = Date.now();
     const card = await attackWith(caster, bow, t0);
-    const crit = card.content.match(/Crit \((\d+)%/)?.[1];
+    const crit = card.content.match(/Crit chance (\d+)%/)?.[1];
     equal(Number(crit), 40, "crit chance on the shot (20 + 2 × 10)");
     await sleep(500);
     equal(buffs().length, 0, "buff gone after the shot");
@@ -479,6 +479,24 @@ test("Smokescreen: inside-only condition comes off when they leave, and when the
     await sleep(1000);
     equal(scene.regions.size, 0, "regions after the zone ends");
     equal(smoked(enemy1), false, "Enemy 1 smoked after the zone ends");
+});
+
+test("an unblockable attack is decided when it's rolled, and goes through a block", async ({ caster, enemy1, tokens }) => {
+    const intercept = await learn(enemy1, "Soldier", "Intercept");
+    await withChoices({}, () => enemy1.useAbility(intercept));
+    const blocks = () => enemy1.effects.filter((e) => (e.system.block ?? 0) > 0);
+    equal(blocks().length, 1, "Enemy 1's blocks");
+    const bow = await equip(caster, "Piercing Bow", "mainHand", weaponSys("bow"), [{ type: "unblockable", value: "100" }]);
+    target(tokens.enemy1);
+    const t0 = Date.now();
+    await caster.weaponAttack(bow);
+    const card = await latestCard("Piercing Bow", t0);
+    equal(card.getFlag("barbs", "card").damage.unblockableChance, 100, "the card says it's unblockable");
+    const before = health(enemy1);
+    await click(card, "applyAll");
+    await until(() => health(enemy1) < before, "damage");
+    equal(before - health(enemy1), 10, "damage through the block");
+    equal(blocks().length, 1, "the block isn't used up");
 });
 
 /* ---------- Runner ---------- */

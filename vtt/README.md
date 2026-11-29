@@ -126,10 +126,18 @@ counts as dual wielding shields for the Sentinel's extra options, which only app
 There's no to-hit roll in Barbs; the defender dodges instead. Clicking **Apply** on a targeted attack rolls each
 target's Evasion, once per hit, lowered by the attack's Accuracy and any "reduce evasion" affix; dodged hits deal
 nothing. Areas, drains, and attacks that can't miss skip the roll, and shift-clicking Apply skips it for a GM ruling.
-Then, if the target has a block, the attack's Unblockable Chance is rolled to see whether it applies. Lethality is
+Whether blocks apply is part of the roll: an Unblockable Chance is rolled once, with the attack, and Apply takes the
+result (a block on the target is skipped, and not used up, when the attack came up unblockable). Lethality is
 rolled per hit when the attack is made and called out on the card, and Lifesteal heals the attacker for a share of the
 damage that actually lands, after defenses. Conditions work the same way: applying one rolls the target's Condition
 Resist (lowered by the attack's "reduce CR", raised by CR against that condition) and skips it if they resist.
+
+**Cards** show each hit's total up front, with its damage types as colored icons and numbers (⚔ physical, 🔥 fire, …);
+click a hit for each type's dice and math. Types stay separate underneath, since defenses apply per type. The roll's
+properties (crit chance and roll, accuracy, armor and magic penetration, unblockable, lethality, lifesteal, "this
+attack only" reductions) are small icons under the damage, with their details on hover, dimmed when their roll didn't
+come up. What the card inflicts has its own "On hit" row, one chip per condition, including chance-based ones that
+didn't land (struck through). Damage type icons and colors are `DAMAGE_STYLES` in `src/config.ts`.
 
 A card has one **Apply** button: for each target, it applies the damage (rolling Evasion), then, only if at least one
 hit landed, everything the card inflicts: its conditions and buffs, passives' extra effects, and on-hit statuses (each

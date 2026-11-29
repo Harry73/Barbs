@@ -20,53 +20,53 @@
   </details>
   {{/if}}
 
+  {{#*inline "hit"}}
+  <div class="dice-roll card-hit {{#if hit.crit.isCrit}}is-crit{{/if}}" data-action="expandRoll">
+    <div class="hit-summary">
+      <span class="hit-label">{{#if hit.label}}{{hit.label}}{{else}}Damage{{/if}}</span>
+      <span class="hit-parts">
+        {{#each hit.parts as |p|}}<span class="hit-part" style="--type-color: {{p.color}}" data-tooltip="{{p.label}}"><i class="{{p.icon}}"></i>{{p.total}}</span>{{#unless @last}}<span class="plus">+</span>{{/unless}}{{/each}}
+      </span>
+      {{#if hit.crit.isCrit}}<span class="crit-badge" data-tooltip="Crit: ×{{hit.crit.factor}} damage">CRIT</span>{{/if}}
+      <span class="hit-total">{{hit.total}}</span>
+    </div>
+    <div class="dice-result hit-detail">
+      {{#each hit.parts as |p|}}
+      <div class="part-detail" style="--type-color: {{p.color}}">
+        <div class="part-line"><i class="{{p.icon}}"></i> <strong>{{p.label}}</strong>{{#if p.math}} <span class="damage-math">{{p.math}}</span>{{/if}}</div>
+        {{{p.tooltip}}}
+      </div>
+      {{/each}}
+      {{#if hit.crit}}
+      <div class="part-detail">
+        <div class="part-line"><i class="fa-solid fa-star"></i> <strong>Crit</strong> {{hit.crit.chance}}%, needs {{hit.crit.threshold}}+: rolled {{hit.crit.total}}{{#if hit.crit.isCrit}}, ×{{hit.crit.factor}}{{/if}}</div>
+        {{{hit.crit.tooltip}}}
+      </div>
+      {{/if}}
+    </div>
+  </div>
+  {{/inline}}
+
   {{#each tierSections as |tier|}}
   <div class="card-tier">
     <div class="tier-label">{{tier.label}}</div>
-    {{#each tier.hits as |hit|}}
-    <div class="card-damage">
-      {{#each hit.parts as |p|}}
-      <div class="dice-roll damage-part damage-{{p.type}}" data-action="expandRoll">
-        <div class="damage-header"><span class="label">{{p.label}}</span><span class="total">{{p.total}}</span></div>
-        <div class="dice-result">
-          <div class="dice-formula">{{p.formula}}{{#if p.math}} <span class="damage-math">→ {{p.math}}</span>{{/if}}</div>
-          {{{p.tooltip}}}
-        </div>
-      </div>
-      {{/each}}
-    </div>
-    {{/each}}
+    {{#each tier.hits as |hit|}}{{> hit hit=hit}}{{/each}}
   </div>
   {{/each}}
   {{#if tierSections.length}}<p class="card-note">Apply gives each target the tier for its distance from you.</p>{{/if}}
   {{#if trueDamage}}<p class="card-note">This damage ignores all defenses.</p>{{/if}}
 
-  {{#each hits as |hit|}}
+  {{#if hits.length}}
   <div class="card-damage">
-    {{#if hit.label}}<div class="hit-label">{{hit.label}}</div>{{/if}}
-    {{#each hit.parts as |p|}}
-    <div class="dice-roll damage-part damage-{{p.type}}" data-action="expandRoll">
-      <div class="damage-header">
-        <span class="label">{{p.label}}</span>
-        <span class="total">{{p.total}}</span>
-      </div>
-      <div class="dice-result">
-        <div class="dice-formula">{{p.formula}}{{#if p.math}} <span class="damage-math">→ {{p.math}}</span>{{/if}}</div>
-        {{{p.tooltip}}}
-      </div>
-    </div>
-    {{/each}}
-    {{#if hit.crit}}
-    <div class="dice-roll damage-part crit {{#if hit.crit.isCrit}}is-crit{{/if}}" data-action="expandRoll">
-      <div class="damage-header">
-        <span class="label">Crit ({{hit.crit.chance}}%, needs {{hit.crit.threshold}}+)</span>
-        <span class="total">{{hit.crit.total}}{{#if hit.crit.isCrit}} — CRIT ×{{hit.crit.factor}}{{/if}}</span>
-      </div>
-      <div class="dice-result">{{{hit.crit.tooltip}}}</div>
-    </div>
-    {{/if}}
+    {{#each hits as |hit|}}{{> hit hit=hit}}{{/each}}
+    {{#if total}}<div class="card-total" data-tooltip="Before defenses; AC applies to each hit">Total <strong>{{total}}</strong></div>{{/if}}
   </div>
-  {{/each}}
+  {{/if}}
+  {{#if properties.length}}
+  <div class="roll-properties">
+    {{#each properties as |p|}}<span class="roll-property {{p.tone}}" data-tooltip="{{p.label}}"><i class="{{p.icon}}"></i></span>{{/each}}
+  </div>
+  {{/if}}
   {{#if distanceBonus}}
   <div class="card-note distance-bonus">
     <strong>Distance bonus:</strong> {{distanceBonus}} per target, added on Apply.
@@ -75,14 +75,14 @@
     {{/if}}
   </div>
   {{/if}}
-  {{#if total}}<p class="card-total">Total before defenses: <strong>{{total}}</strong> (AC applies to each hit)</p>{{/if}}
 
   {{#if consumed.length}}<p class="card-note">Consumed: {{#each consumed}}{{this}}{{#unless @last}}, {{/unless}}{{/each}}</p>{{/if}}
   {{#if selfEffects.length}}<p class="card-note">Applied to self: {{#each selfEffects}}{{this}}{{#unless @last}}, {{/unless}}{{/each}}</p>{{/if}}
-  {{#if (or targetEffects.length extraEffects.length statuses.length)}}
-  <p class="card-note">{{#if hasDamage}}On hit{{else}}Applies{{/if}}:
-    {{#each targetEffects as |e|}}{{e.label}}{{#unless @last}}, {{/unless}}{{/each}}{{#if (and targetEffects.length (or extraEffects.length statuses.length))}}, {{/if}}{{#each extraEffects as |e|}}{{e.label}}{{#unless @last}}, {{/unless}}{{/each}}{{#if (and extraEffects.length statuses.length)}}, {{/if}}{{#each statuses as |s|}}<span data-tooltip="From {{s.source}}">{{s.name}}</span>{{#unless @last}}, {{/unless}}{{/each}}
-  </p>
+  {{#if conditions.length}}
+  <div class="card-conditions">
+    <div class="section-label">{{#if hasDamage}}On hit{{else}}Applies{{/if}}</div>
+    {{#each conditions as |c|}}<span class="condition-chip {{#if c.missed}}missed{{/if}}" data-tooltip="{{c.tooltip}}"><img src="{{c.img}}" alt="" />{{c.name}}</span>{{/each}}
+  </div>
   {{/if}}
   {{#if notes.length}}
   <ul class="card-notes">{{#each notes}}<li>{{{this}}}</li>{{/each}}</ul>

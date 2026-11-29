@@ -142,6 +142,21 @@ export type CostResource = (typeof COST_RESOURCES)[number];
 /* -------------------------------------------- */
 
 export const ELEMENTS = ["fire", "water", "earth", "air", "ice", "lightning", "light", "dark"] as const;
+
+/** How each damage type looks on chat cards: an icon and a color, PF2e-style ("17 ⚔ + 4 🌬 + 3 🔥 = 24"). */
+export const DAMAGE_STYLES: Record<string, { label: string; icon: string; color: string }> = {
+    physical: { label: "Physical", icon: "fa-solid fa-swords", color: "#9a5b2e" },
+    psychic: { label: "Psychic", icon: "fa-solid fa-brain", color: "#8e44ad" },
+    fire: { label: "Fire", icon: "fa-solid fa-fire", color: "#d9480f" },
+    water: { label: "Water", icon: "fa-solid fa-droplet", color: "#1971c2" },
+    earth: { label: "Earth", icon: "fa-solid fa-mountain", color: "#7a5c3e" },
+    air: { label: "Air", icon: "fa-solid fa-wind", color: "#2b8a3e" },
+    ice: { label: "Ice", icon: "fa-solid fa-snowflake", color: "#1098ad" },
+    lightning: { label: "Lightning", icon: "fa-solid fa-bolt", color: "#d39e00" },
+    light: { label: "Light", icon: "fa-solid fa-sun", color: "#c08a00" },
+    dark: { label: "Dark", icon: "fa-solid fa-moon", color: "#4b3f72" },
+    healing: { label: "Healing", icon: "fa-solid fa-heart", color: "#d6336c" },
+};
 export const DAMAGE_TYPES = ["physical", "psychic", ...ELEMENTS] as const;
 export type DamageType = (typeof DAMAGE_TYPES)[number];
 
