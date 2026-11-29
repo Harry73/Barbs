@@ -248,7 +248,7 @@ try {
 
     // Class files combine into one table; a key defined in two of them is an error, not a silent overwrite.
     {
-        // Through the catalog, as the system loads it (a class file reaches the catalog again via power-spike.ts).
+        // Through the catalog, as the system loads it (symbiote.ts reaches the catalog again through effects.ts).
         await vite.ssrLoadModule("/src/abilities/catalog.ts");
         const { combine } = await vite.ssrLoadModule("/src/abilities/classes/index.ts");
         assert.throws(() => combine([{ "A/B": {} }, { "A/B": {} }]), /defined twice/);

@@ -362,7 +362,7 @@ Some effects are counters instead (Analytical Shooter): Max stacks 1, a count ra
 (Value: how many; Type: the most it can have), and formulas that read it as `@effect.stacks`. Their numbers don't
 multiply on their own. "Remove stacks" lowers either kind.
 
-**Rebuilding a buff** (`src/abilities/power-spike.ts`): every effect an ability creates remembers how it was cast
+**Rebuilding a buff** (Power Spike, in `src/abilities/classes/symbiote.ts`): every effect an ability creates remembers how it was cast
 (`flags.barbs.cast`: the cast's choices, targets, rolls, and effectiveness, which of the ability's effect lists it
 came from, and where in it). Symbiote's Power Spike uses that: it asks which of your buffs on the target to empower,
 rebuilds that buff from its ability at 1.5× the effectiveness it was cast with (so whatever that buff scales with
