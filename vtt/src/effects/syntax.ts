@@ -214,7 +214,7 @@ const GROUP_HINTS: Record<string, string> = {
     "self:stacks:": "how many stacks of an effect you have",
     "target:stacks:": "how many stacks of an effect the target has",
     "attacker:stacks:": "how many stacks of an effect the attacker has",
-    "self:this-turn:": "what you've attacked with this turn (cleared when your turn starts)",
+    "self:this-turn:": "what you've attacked with this turn (cleared when your turn starts); join facts with & for one attack that was all of them",
     "area:": "the area's shape",
     "target:effect:": "the target has an effect, by name",
     "attacker:effect:": "the attacker has an effect, by name",

@@ -212,6 +212,19 @@ try {
     assert.equal(holds("target:health:percent < 30"), true, "numeric comparison");
     assert.equal(holds("target:health:percent >= 30"), false);
     assert.equal(pred.mentions(pred.parsePredicate("roll:physical, target:type:demon"), "target:"), true);
+    {
+        // This turn: a targeted spell, then a line attack that wasn't a spell.
+        const turn = new Set([
+            "self:this-turn:ability:tag:spell", "self:this-turn:area:line",
+            "self:this-turn-attack:0:ability:tag:spell", "self:this-turn-attack:1:area:line",
+        ]);
+        const t = (text: string) => pred.testPredicate(pred.parsePredicate(text), turn);
+        assert.equal(t("self:this-turn:ability:tag:spell, self:this-turn:area:line"), true, "a spell, and a line: two attacks will do");
+        assert.equal(t("self:this-turn:ability:tag:spell&area:line"), false, "no one attack was a line spell");
+        assert.equal(t("!self:this-turn:ability:tag:spell&area:line"), true, "so no line spell yet");
+        turn.add("self:this-turn-attack:1:ability:tag:spell");
+        assert.equal(t("self:this-turn:ability:tag:spell&area:line"), true, "once one attack is both");
+    }
     assert.equal(pred.formatPredicate(pred.parsePredicate("a | b,!c, x<3")), "a | b, !c, x < 3", "round-trips");
 
     // "Who applied this" treats a character's world actor and its unlinked token copy as the same creature.

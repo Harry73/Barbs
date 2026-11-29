@@ -254,8 +254,9 @@ plain facts about the situation (`src/rules/roll-options.ts`):
   the roller put on the target, and `target:distance`
 - what the roller attacked with this turn: `self:this-turn:<roll fact>`, like `self:this-turn:ability:tag:spell`
   (`src/rules/turn-memory.ts`). Every attack in a started combat adds its roll's facts, and the list is cleared when
-  the creature's turn starts (and when combat starts or ends). It's the union over the turn's attacks, so two facts
-  can be true from two different attacks.
+  the creature's turn starts (and when combat starts or ends). Each fact on its own is any attack this turn; join facts
+  with `&` for one attack that had all of them: `self:this-turn:ability:tag:spell&area:line` is a line spell, while
+  `self:this-turn:ability:tag:spell, self:this-turn:area:line` could be a spell and a separate line attack.
 
 Modifiers whose conditions mention the target are worked out per target when damage is applied ("double damage to
 demons" is a 100% multiplier with `target:type:demon`). Abilities can declare the same through `AttackSpec.conditional`.

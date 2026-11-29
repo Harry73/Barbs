@@ -370,16 +370,19 @@ export class BarbsEffectConfig extends ActiveEffectConfig {
         };
         const formula = separator === ".";
         /** The word being typed: where it starts, and its text so far. */
-        const word = (): { start: number; text: string } | null => {
+        const word = (): { start: number; text: string; joined?: boolean } | null => {
             const before = input.value.slice(0, input.selectionStart ?? input.value.length);
             if (formula) {
                 const m = /@[\w.-]*$/.exec(before);
                 return m ? { start: before.length - m[0].length, text: m[0] } : null;
             }
-            const text = /[^,|!\s]*$/.exec(before)![0];
+            const whole = /[^,|!\s]*$/.exec(before)![0];
+            // After an & in a this-turn fact, it's the next fact of the same attack: complete just that part.
+            const joined = whole.includes("&");
+            const text = joined ? whole.slice(whole.lastIndexOf("&") + 1) : whole;
             // Not after a comparison ("health:percent < 3"): that's a number.
-            if (text ? !/^[a-z]/i.test(text) : /[<>=]\s*$/.test(before)) return null;
-            return { start: before.length - text.length, text };
+            if (text ? !/^[a-z]/i.test(text) : !joined && /[<>=]\s*$/.test(before)) return null;
+            return { start: before.length - text.length, text, joined };
         };
         const insert = (text: string) => {
             const at = word();
@@ -396,7 +399,13 @@ export class BarbsEffectConfig extends ActiveEffectConfig {
         const menu = new Autocomplete.implementation({ onSelect: insert });
         function refresh(): void {
             const at = word();
-            const matches = at ? complete(all(), at.text, separator) : [];
+            // An & part completes against the roll facts this-turn facts are made of.
+            const pool = at?.joined
+                ? all()
+                      .filter((s) => s.text.startsWith("self:this-turn:"))
+                      .map((s) => ({ text: s.text.slice("self:this-turn:".length), hint: s.hint }))
+                : all();
+            const matches = at ? complete(pool, at.text, separator) : [];
             if (!matches.length) return menu.dismiss();
             menu.activate(
                 input,

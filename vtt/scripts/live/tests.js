@@ -628,6 +628,10 @@ test("effect editor: Conditions and Value autocomplete", async ({ caster }) => {
         await until(() => suggestions().includes("target:status:prone"), "the statuses after picking target:status:");
         pickSuggestion("target:status:prone");
         equal(conditions.value, "weapon:bow, target:status:prone", "the picked fact replaced the word being typed");
+        typeInto(conditions, "!self:this-turn:ability:tag:spell&area:li");
+        await until(() => suggestions().includes("area:line"), "the fact after & completes on its own");
+        pickSuggestion("area:line");
+        equal(conditions.value, "!self:this-turn:ability:tag:spell&area:line", "only the part after & was replaced");
         typeInto(conditions, "weapon:bow, target:health:percent < 3");
         await new Promise((r) => setTimeout(r, 100));
         equal(suggestions().length && document.querySelector("#autocomplete:popover-open") ? "open" : "closed", "closed", "no suggestions for a number");
@@ -813,7 +817,7 @@ test("Charge staff: stacks, spends, aura, button, and mana at the end", async ({
         let card = await cast(slash, "Wind Slash");
         equal(percent(card) - slashBase, 20, "+20% from one Charge");
         await until(() => charge() === 0, "the Charge spent");
-        await until(() => (caster.getFlag("barbs", "turnFacts") ?? []).includes("ability:tag:spell"), "the spell remembered for this turn", 3000);
+        await until(() => (caster.getFlag("barbs", "turnAttacks") ?? []).some((a) => a.includes("ability:tag:spell")), "the spell remembered for this turn", 3000);
         t0 = Date.now();
         await endTurn();
         await sleep(600);
@@ -857,7 +861,7 @@ test("Charge staff: stacks, spends, aura, button, and mana at the end", async ({
         await combat.delete();
         await until(() => caster.system.resources.mana.value === mana + 40, `20 mana per Charge (had ${mana})`);
         await until(() => charge() === 0, "the Charges gone with the combat");
-        equal(caster.getFlag("barbs", "turnFacts") ?? null, null, "no turn memory left behind");
+        equal(caster.getFlag("barbs", "turnAttacks") ?? null, null, "no turn memory left behind");
     } finally {
         if (game.combats.get(combat.id)) await combat.delete();
     }

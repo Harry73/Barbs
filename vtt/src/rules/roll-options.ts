@@ -13,7 +13,7 @@ import type { CreatureModel } from "../data/actor/creature.ts";
 import { stackCount, stacksOf } from "../data/effect.ts";
 import type { EquipmentModel } from "../data/item/models.ts";
 import { slug } from "./predicate.ts";
-import { turnFacts } from "./turn-memory.ts";
+import { turnAttacks, turnFacts } from "./turn-memory.ts";
 
 /**
  * Do two actor UUIDs mean the same creature? A character with an unlinked token exists twice: the world actor
@@ -63,6 +63,8 @@ export function actorOptions(actor: Actor.Implementation | null | undefined, pre
     out.push(`${prefix}:buffs:${buffs}`);
     // What it's done this turn (see turn-memory.ts): `self:this-turn:ability:tag:spell`.
     for (const fact of turnFacts(actor)) out.push(`${prefix}:this-turn:${fact}`);
+    // Each attack on its own, for `this-turn:a&b` ("one attack that was both").
+    for (const [n, facts] of turnAttacks(actor).entries()) for (const fact of facts) out.push(`${prefix}:this-turn-attack:${n}:${fact}`);
     // Stack counts, to compare: `self:stacks:charge >= 3`.
     for (const [name, n] of Object.entries(stacks)) out.push(`${prefix}:stacks:${name}:${n}`);
     const health = (actor.system as unknown as CreatureModel).derived?.resources?.health;

@@ -8,6 +8,8 @@
  *   !self:status:hidden                    not
  *   target:health:percent < 30             numeric comparison against `target:health:percent:<n>`
  *   ability:tag:spell, origin:attacker     both (commas separate conditions that must all hold)
+ *   self:this-turn:ability:tag:spell&area:line
+ *                                          one attack this turn was both (see turnAttackHolds)
  *
  * Pure: no Foundry APIs, so the smoke test can exercise it.
  */
@@ -73,8 +75,24 @@ function numericValues(key: string, domain: Set<string>): number[] {
     return out;
 }
 
+/**
+ * `<who>:this-turn:a&b`: one of this turn's attacks had every fact. Each attack's facts are in the domain as
+ * `<who>:this-turn-attack:<n>:<fact>` (src/rules/turn-memory.ts), so this is still a plain lookup.
+ */
+function turnAttackHolds(atom: string, domain: Set<string>): boolean | null {
+    const m = /^(.*):this-turn:(.*&.*)$/.exec(atom);
+    if (!m) return null;
+    const parts = m[2].split("&").map((p) => p.trim()).filter(Boolean);
+    const prefix = `${m[1]}:this-turn-attack:`;
+    const attacks = new Set<string>();
+    for (const option of domain) {
+        if (option.startsWith(prefix)) attacks.add(option.slice(prefix.length, option.indexOf(":", prefix.length)));
+    }
+    return [...attacks].some((n) => parts.every((p) => domain.has(`${prefix}${n}:${p}`)));
+}
+
 function holds(s: Statement, domain: Set<string>): boolean {
-    if ("atom" in s) return domain.has(s.atom);
+    if ("atom" in s) return turnAttackHolds(s.atom, domain) ?? domain.has(s.atom);
     if ("not" in s) return !holds(s.not, domain);
     if ("or" in s) return s.or.some((x) => holds(x, domain));
     const values = numericValues(s.key, domain);
