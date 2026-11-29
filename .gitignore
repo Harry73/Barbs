@@ -5,7 +5,7 @@ __pycache__/
 html/generated/
 *.pem
 website.spec
-todo.md
+/todo.md
 token.txt
 node_modules/
 dist/
