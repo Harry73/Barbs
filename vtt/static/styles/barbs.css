@@ -326,6 +326,54 @@
   width: 100%;
 }
 
+/* Conditions/Value autocomplete (core's #autocomplete menu lives on the body, outside .barbs). */
+#autocomplete .barbs-suggestion {
+  display: flex;
+  gap: 0.75em;
+  align-items: baseline;
+  white-space: nowrap;
+}
+#autocomplete .barbs-suggestion code {
+  font-size: 0.9em;
+}
+#autocomplete .barbs-suggestion small {
+  opacity: 0.7;
+}
+#autocomplete:has(.barbs-suggestion) {
+  max-height: 22em;
+  max-width: 40em;
+}
+
+/* "View roll facts" dialog (right-click an attack card). */
+.barbs-facts-dialog .window-content {
+  max-height: 70vh;
+  overflow-y: auto;
+}
+.barbs-facts-dialog h3 {
+  margin: 0.5em 0 0.1em;
+  font-size: 1.15em;
+}
+.barbs-facts-dialog h4 {
+  margin: 0.4em 0 0.1em;
+  font-size: 1em;
+}
+.barbs-facts-dialog .hint {
+  margin: 0 0 0.3em;
+  font-size: 0.85em;
+  opacity: 0.75;
+}
+.barbs-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25em;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.barbs-facts code small {
+  opacity: 0.7;
+}
+
 /* ---------- Item sheets ---------- */
 
 /* The header stays put and the details scroll, so nothing ends up below the bottom of the window. */

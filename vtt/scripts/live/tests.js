@@ -596,6 +596,77 @@ test("Natural Precognition: +30 and the armor's penalties to it cancelled", asyn
     equal(caster.system.derived.stats.ac.value, 80, "AC with the buff: 50 + 30, the armor's -10 and -20% ignored");
 });
 
+/** Type into a field as a person would (value, cursor at the end, input event). */
+function typeInto(input, text) {
+    input.focus();
+    input.value = text;
+    input.setSelectionRange(text.length, text.length);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+}
+const suggestions = () => [...(document.querySelectorAll("#autocomplete li") ?? [])].map((li) => li.dataset.identifier);
+function pickSuggestion(identifier) {
+    const li = document.querySelector(`#autocomplete li[data-identifier="${identifier}"]`);
+    assert(li, `suggestion ${identifier} (have: ${suggestions().join(", ")})`);
+    li.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    li.click();
+}
+
+test("effect editor: Conditions and Value autocomplete", async ({ caster }) => {
+    const [effect] = await caster.createEmbeddedDocuments("ActiveEffect", [
+        { name: "Completion Test", system: { modifiers: [{ type: "multiplier", value: "10", conditions: "" }] } },
+    ]);
+    const sheet = effect.sheet;
+    await sheet.render({ force: true });
+    try {
+        const conditions = await until(() => sheet.element?.querySelector('input[name="system.modifiers.0.conditions"]'), "the Conditions field");
+        // The compendium's names load in the background; ability tags are among them.
+        typeInto(conditions, "ability:tag:sp");
+        await until(() => suggestions().includes("ability:tag:spell"), "ability tags from the compendium");
+        typeInto(conditions, "weapon:bow, target:");
+        await until(() => suggestions().includes("target:status:"), "target: drilling down");
+        pickSuggestion("target:status:");
+        await until(() => suggestions().includes("target:status:prone"), "the statuses after picking target:status:");
+        pickSuggestion("target:status:prone");
+        equal(conditions.value, "weapon:bow, target:status:prone", "the picked fact replaced the word being typed");
+        typeInto(conditions, "weapon:bow, target:health:percent < 3");
+        await new Promise((r) => setTimeout(r, 100));
+        equal(suggestions().length && document.querySelector("#autocomplete:popover-open") ? "open" : "closed", "closed", "no suggestions for a number");
+
+        const value = sheet.element.querySelector('input[name="system.modifiers.0.value"]');
+        typeInto(value, "10 + @self.he");
+        await until(() => suggestions().includes("@self.health.percent"), "@self.health.* values");
+        pickSuggestion("@self.health.percent");
+        equal(value.value, "10 + @self.health.percent");
+    } finally {
+        await sheet.close();
+        ui.autocomplete?.dismiss?.();
+    }
+});
+
+test("chat: right-click an attack card for its roll facts", async ({ caster, tokens }) => {
+    const bow = await equip(caster, "Facts Bow", "mainHand", bowSystem("10"));
+    target(tokens.enemy1);
+    const t0 = Date.now();
+    const card = await attackWith(caster, bow, t0);
+    const li = await until(() => ui.chat.element?.querySelector(`.message[data-message-id="${card.id}"]`), "the card in the chat log");
+    li.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 200, clientY: 200 }));
+    const entry = await until(
+        () => [...document.querySelectorAll("#context-menu li")].find((e) => e.textContent.includes("View roll facts")),
+        "the View roll facts entry",
+    );
+    entry.click();
+    const dialog = await until(() => document.querySelector(".barbs-facts-dialog"), "the facts dialog");
+    try {
+        const text = dialog.textContent;
+        for (const fact of ["roll:physical", "weapon:bow", "weapon:ranged", "ranged", "hand:main"]) assert(text.includes(fact), `shows ${fact}`);
+        assert(text.includes("(Facts Bow)"), "item:<id> facts name the item");
+        assert(text.includes(tokens.enemy1.name), "lists the target");
+        assert(text.includes("target:health:percent:"), "with the target's facts");
+    } finally {
+        dialog.querySelector('button[data-action="ok"]')?.click();
+    }
+});
+
 /* ---------- Runner ---------- */
 
 async function runTests(filter) {

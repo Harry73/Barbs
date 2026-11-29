@@ -221,6 +221,35 @@ try {
     assert.equal(ro.sameActor("Scene.s1.Token.t1.Actor.abc", "Scene.s1.Token.t2.Actor.abc"), false, "two unlinked tokens stay distinct");
     assert.equal(ro.sameActor("Actor.abc", "Actor.xyz"), false);
 
+    // The effect editor's Conditions/Value autocomplete: drills down by segment, finds by substring, and offers every
+    // fact the roll code actually produces (so a new fact can't go unsuggested).
+    {
+        const syntax = await vite.ssrLoadModule("/src/effects/syntax.ts");
+        const vocab = { abilities: ["Ice Spear"], classes: ["Cryomancer"], tags: ["spell"], creatureTypes: ["demon"], effects: ["Battle Fervor"] };
+        const conditions = syntax.conditionSuggestions(vocab);
+        const texts = (list: { text: string }[]) => list.map((x) => x.text);
+        const top = texts(syntax.complete(conditions, "", ":"));
+        for (const head of ["self:", "target:", "attacker:", "weapon:", "ability:", "attack:", "roll:"]) assert.ok(top.includes(head), `an empty field offers ${head}`);
+        assert.ok(texts(syntax.complete(conditions, "target:", ":")).includes("target:status:"), "target: drills down to target:status:");
+        assert.ok(texts(syntax.complete(conditions, "prone", ":")).includes("target:status:prone"), "a status name finds its facts");
+        assert.ok(texts(syntax.complete(conditions, "ability:tag:", ":")).includes("ability:tag:spell"));
+        const facts = ro.rollOptions({
+            rollType: "physical",
+            weapons: [{ id: "w1", system: { weapon: { category: "bow" } } }],
+            hand: "main",
+            abilityName: "Ice Spear",
+            className: "Cryomancer",
+            tags: ["spell"],
+            area: true,
+        });
+        const known = new Set(texts(conditions));
+        for (const fact of facts.filter((f: string) => !/^(item|ammo):/.test(f))) assert.ok(known.has(fact), `${fact} is suggested`);
+        for (const fact of facts.filter((f: string) => !/^(item|ammo):/.test(f))) assert.ok(known.has(`attack:${fact}`), `attack:${fact} is suggested`);
+        const formulas = syntax.formulaSuggestions(vocab);
+        assert.ok(texts(syntax.complete(formulas, "@self.he", ".")).includes("@self.health.percent"));
+        assert.ok(texts(syntax.complete(formulas, "@", ".")).includes("@self."), "@ offers @self.");
+    }
+
     // Formula values: plain numbers skip the dice code; per-target formulas are recognized.
     const formula = await vite.ssrLoadModule("/src/rules/formula.ts");
     assert.equal(formula.evaluateNumber("25"), 25);

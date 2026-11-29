@@ -258,6 +258,14 @@ Hunter (`attack:ranged`), Heart of Ice (`attacker:distance > 30`), and Essence S
 
 Creature types are a comma-separated field on every actor (Characteristics), read as `target:type:<type>`.
 
+**Finding the names.** The effect editor's Conditions and Value fields autocomplete. In Conditions, an empty field
+offers `self:`, `target:`, `weapon:`, `ability:`… and each pick drills down a level (`target:` → `target:status:` →
+`target:status:prone`); typing a bare name (`prone`) finds every fact containing it. In Value, typing `@` does the same
+for formula values (`@self.health.percent`). The lists live in `src/effects/syntax.ts`, alongside the code that makes
+the facts; ability names, classes, and tags come from the abilities compendium, creature types and effect names from
+the world. To see what a roll actually had, right-click its card in chat and pick **View roll facts**: the roll's
+facts, and each current target's as Apply would see them.
+
 **Formula values** (`src/rules/formula.ts`): any number on a modifier or change can be a formula, like
 `20 * @self.buffs`, `50 * @target.marks.pursued`, or `2d10 * @target.statuses.cursed`. `@self`, `@target`, and (for
 incoming modifiers) `@attacker` carry `buffs`, `conditions`, `level`, `health.value/max/percent/missingPercent`, and

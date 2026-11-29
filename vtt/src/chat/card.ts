@@ -299,7 +299,7 @@ export async function postCard(
 /*  Buttons                                     */
 /* -------------------------------------------- */
 
-interface Target {
+export interface Target {
     actor: Actor.Implementation;
     tokenUuid: string | null;
 }
@@ -428,12 +428,12 @@ async function rollEvasion(flags: CardFlags, target: Target, hitCount: number, s
 
 
 /** What a defender sees of this card's attack, for their "incoming" modifiers. */
-function attackContext(flags: CardFlags): AttackContext {
+export function attackContext(flags: CardFlags): AttackContext {
     return { attackerUuid: flags.actorUuid, options: flags.damage?.rollOptions ?? flags.attackOptions ?? [] };
 }
 
 /** The attack's facts plus one target's, from the attacker's point of view, for conditions checked on Apply. */
-function targetDomain(flags: CardFlags, target: Target): Set<string> {
+export function targetDomain(flags: CardFlags, target: Target): Set<string> {
     const out = [...(flags.damage?.rollOptions ?? []), ...actorOptions(target.actor, "target", flags.actorUuid)];
     const distance = distanceFromCaster(flags, target);
     if (distance !== null) out.push(`target:distance:${Math.round(distance)}`);

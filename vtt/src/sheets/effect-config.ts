@@ -13,6 +13,7 @@ import {
 import type { RollModifierData, TriggerData } from "../data/effect.ts";
 import { bonusCatalog } from "../effects/bonuses.ts";
 import { changeKeyGroups } from "../effects/change-keys.ts";
+import { complete, conditionSuggestions, formulaSuggestions, loadVocabulary, type Suggestion } from "../effects/syntax.ts";
 import { GRANT_ACTIONS, grantersOf, isTemplate, type EffectLike } from "../effects/templates.ts";
 
 const { ActiveEffectConfig } = foundry.applications.sheets;
@@ -253,6 +254,23 @@ export class BarbsEffectConfig extends ActiveEffectConfig {
             });
             syncBonusRow(row);
         }
+
+        // Conditions and Value fields: suggest the facts and `@` values there are (src/effects/syntax.ts). The
+        // compendium's names load in the background; until then the lists just lack ability names.
+        const suggestions = { conditions: [] as Suggestion[], formula: [] as Suggestion[] };
+        void loadVocabulary().then((v) => {
+            suggestions.conditions = conditionSuggestions(v);
+            suggestions.formula = formulaSuggestions(v);
+            // Someone already typing gets the fuller list without another keystroke.
+            const focused = document.activeElement;
+            if (focused instanceof HTMLInputElement && this.element.contains(focused)) focused.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+        const barbs = this.element.querySelectorAll<HTMLInputElement>('input[name^="system.modifiers."], input[name^="system.triggers."]');
+        for (const input of barbs) {
+            if (input.type !== "text") continue;
+            if (input.name.endsWith(".conditions")) this.#attachCompletion(input, ":", () => suggestions.conditions);
+            else if (input.name.endsWith(".value")) this.#attachCompletion(input, ".", () => suggestions.formula);
+        }
     }
 
     protected override _onClose(options: never): void {
@@ -321,6 +339,75 @@ export class BarbsEffectConfig extends ActiveEffectConfig {
             },
             { signal: this.#pickerListeners!.signal },
         );
+    }
+
+    /**
+     * Autocomplete for the word under the cursor, using core's Autocomplete menu. `separator` is ":" for conditions
+     * (any word is a fact) and "." for formulas (only `@` words are completed). Picking a group (`target:status:`)
+     * inserts it and offers what comes next; arrows, Enter, and Tab work as in core's menus.
+     */
+    #attachCompletion(input: HTMLInputElement, separator: string, all: () => Suggestion[]): void {
+        const Autocomplete = foundry.applications.ux.Autocomplete as unknown as {
+            implementation: new (options: { onSelect: (identifier: string) => void }) => {
+                activate(target: HTMLElement, entries: { identifier: string; label: string | Node }[]): void;
+                select(increment?: number): void;
+                dismiss(): void;
+                element: HTMLElement | null;
+            };
+        };
+        const formula = separator === ".";
+        /** The word being typed: where it starts, and its text so far. */
+        const word = (): { start: number; text: string } | null => {
+            const before = input.value.slice(0, input.selectionStart ?? input.value.length);
+            if (formula) {
+                const m = /@[\w.-]*$/.exec(before);
+                return m ? { start: before.length - m[0].length, text: m[0] } : null;
+            }
+            const text = /[^,|!\s]*$/.exec(before)![0];
+            // Not after a comparison ("health:percent < 3"): that's a number.
+            if (text ? !/^[a-z]/i.test(text) : /[<>=]\s*$/.test(before)) return null;
+            return { start: before.length - text.length, text };
+        };
+        const insert = (text: string) => {
+            const at = word();
+            if (!at) return;
+            const end = at.start + at.text.length;
+            const rest = input.value.slice(end).replace(/^[\w:.@-]*/, "");
+            input.value = input.value.slice(0, at.start) + text + rest;
+            const cursor = at.start + text.length;
+            input.setSelectionRange(cursor, cursor);
+            input.focus();
+            // A group: show what comes next. A full fact or value: done.
+            if (text.endsWith(separator)) setTimeout(refresh, 0);
+        };
+        const menu = new Autocomplete.implementation({ onSelect: insert });
+        function refresh(): void {
+            const at = word();
+            const matches = at ? complete(all(), at.text, separator) : [];
+            if (!matches.length) return menu.dismiss();
+            menu.activate(
+                input,
+                matches.map((m) => {
+                    const label = document.createElement("span");
+                    label.className = "barbs-suggestion";
+                    const code = document.createElement("code");
+                    code.textContent = m.text;
+                    const hint = document.createElement("small");
+                    hint.textContent = m.hint;
+                    label.append(code, hint);
+                    return { identifier: m.text, label };
+                }),
+            );
+            menu.select(0);
+        }
+        input.addEventListener("focus", refresh);
+        input.addEventListener("click", refresh);
+        input.addEventListener("input", refresh);
+        input.addEventListener("blur", () => {
+            setTimeout(() => {
+                if (document.activeElement !== input && (ui as unknown as { autocomplete?: unknown }).autocomplete === menu) menu.dismiss();
+            }, 200);
+        });
     }
 
     #currentModifiers(): RollModifierData[] {
