@@ -18,16 +18,67 @@ import type { EquipmentModel } from "./item/models.ts";
 const fields = foundry.data.fields;
 
 /**
- * An effect's stack count (Analytical Shooter's "Keep aiming"), for effects that count up instead of being copied.
- * 0 when it isn't a counter. Stored in `flags.barbs.stacks`; the "Add a stack" trigger action raises it.
+ * An effect's stack count, stored in `flags.barbs.stacks`. 0 when nothing has set it.
+ *
+ * Two kinds of effect count up this way, rather than piling up copies:
+ *
+ *   - Stacking effects (Max stacks > 1: Bleed, Poison, Cold Snap, a weapon's Charge). Re-applying one from the same
+ *     source (same name, same ability, same caster) adds a stack instead of a copy, and its numbers count once per
+ *     stack (see perStack). The same effect from someone else is a separate copy with its own stacks.
+ *   - Counters (Analytical Shooter's "Keep aiming"): a one-off effect whose "Add stacks" button raises the count, and
+ *     whose own formulas read it as `@effect.stacks`. Its numbers don't multiply.
  */
 export function stacksOf(effect: { flags?: unknown } | null | undefined): number {
     return Number(foundry.utils.getProperty(effect ?? {}, `flags.${SYSTEM_ID}.stacks`)) || 0;
 }
 
+/** The most stacks re-application can give an effect; 1 means it doesn't stack (re-applying overwrites it). */
+export function maxStacksOf(effect: { flags?: unknown } | null | undefined): number {
+    return Number(foundry.utils.getProperty(effect ?? {}, `flags.${SYSTEM_ID}.maxStacks`)) || 1;
+}
+
+/** How many times a stacking effect counts (at least 1); always 1 for one that doesn't stack. */
+export function stackCount(effect: { flags?: unknown } | null | undefined): number {
+    return maxStacksOf(effect) > 1 ? Math.max(1, stacksOf(effect)) : 1;
+}
+
+/**
+ * Bonus types whose value is an amount that adds up per stack. Blocks, on/off switches, conversions, and on-hit
+ * statuses don't: three stacks of "Stun on hit" are still one Stun.
+ */
+const PER_STACK_TYPES = new Set<string>(
+    Object.keys(MODIFIER_TYPES).filter((t) => !["block", "canCrit", "cannotMiss", "convert", "status", "bleedConvert", "note"].includes(t)),
+);
+
+/**
+ * A value counted `n` times. Dice are rolled once per stack (three Bleeds are 1d10 + 1d10 + 1d10, not one d10
+ * tripled); anything else is multiplied.
+ */
+export function perStack(value: string, n: number): string {
+    if (n <= 1 || value === "") return value;
+    if (/\d*d\d/i.test(value)) return Array.from({ length: n }, () => `(${value})`).join(" + ");
+    return `(${value}) * ${n}`;
+}
+
 /** Formula data an effect's own values can read: `@effect.stacks`. */
 export function effectFormulaData(effect: { flags?: unknown } | null | undefined): { effect: { stacks: number } } {
     return { effect: { stacks: stacksOf(effect) } };
+}
+
+/** When an effect's aura damage (pulse) goes off. */
+export const PULSE_TIMES = {
+    start: "Start of your turn",
+    end: "End of your turn",
+    everyEnd: "End of every creature's turn",
+} as const;
+
+export interface PulseData {
+    formula: string;
+    damageType: string;
+    radius: number;
+    affects: "enemies" | "allies" | "all";
+    when?: keyof typeof PULSE_TIMES;
+    trueDamage?: boolean;
 }
 
 /** Plain shape of one roll modifier, as stored on an effect. */
@@ -101,14 +152,18 @@ export class BarbsEffectModel extends foundry.data.ActiveEffectTypeDataModel {
             /** Consumed by the next roll it modifies, like Assassin's Focus. */
             singleUse: new fields.BooleanField(),
             /**
-             * Damage the bearer deals to creatures around them at the start of each of their turns (Fiery Temper).
-             * Posted as a card targeting everyone in range; blank formula = none.
+             * Damage the bearer deals to creatures around them each turn (Fiery Temper): at the start of their turn,
+             * the end of it, or the end of every creature's turn. Posted as a card targeting everyone in range; blank
+             * formula = none, and a turn it comes to 0 posts nothing. "Ignores defenses" is health lost outright:
+             * none of the bearer's damage bonuses, and no AC, MR, or damage reduction.
              */
             pulse: new fields.SchemaField({
                 formula: new fields.StringField({ required: true, blank: true, initial: "" }),
                 damageType: new fields.StringField({ required: true, blank: true, initial: "physical" }),
                 radius: new fields.NumberField({ required: true, integer: true, min: 0, initial: 0 }),
                 affects: new fields.StringField({ required: true, choices: ["enemies", "allies", "all"], initial: "enemies" }),
+                when: new fields.StringField({ required: true, choices: Object.keys(PULSE_TIMES), initial: "start" }),
+                trueDamage: new fields.BooleanField({ initial: false }),
             }),
             /**
              * A template effect never applies by itself: triggers on the same item or actor copy it onto someone
@@ -151,7 +206,7 @@ export class BarbsEffectModel extends foundry.data.ActiveEffectTypeDataModel {
 
     declare category: string;
     declare singleUse: boolean;
-    declare pulse: { formula: string; damageType: string; radius: number; affects: "enemies" | "allies" | "all" };
+    declare pulse: PulseData;
     declare modifiers: RollModifierData[];
     declare template: boolean;
     declare endsWithCombat: boolean;
@@ -167,9 +222,22 @@ export class BarbsEffectModel extends foundry.data.ActiveEffectTypeDataModel {
      */
     override prepareDerivedData(): void {
         super.prepareDerivedData?.();
-        const changes = (this as unknown as { changes: { barbsRow?: boolean }[] }).changes;
+        type Change = { barbsRow?: boolean; barbsBase?: unknown; type?: string; value: unknown };
+        const changes = (this as unknown as { changes: Change[] }).changes;
         const kept = changes.filter((c) => !c.barbsRow);
         changes.splice(0, changes.length, ...kept);
+        // A stacking effect counts its numbers once per stack. Each value keeps its own, so preparing again (or a
+        // stack changing) starts from it rather than multiplying what was already multiplied.
+        const n = stackCount(this.parent as never);
+        for (const m of this.modifiers ?? []) {
+            const row = m as RollModifierData & { barbsBase?: string };
+            row.barbsBase ??= m.value;
+            m.value = PER_STACK_TYPES.has(m.type) ? perStack(row.barbsBase, n) : row.barbsBase;
+        }
+        for (const c of kept) {
+            c.barbsBase ??= c.value;
+            c.value = (c.type ?? "add") === "add" && c.barbsBase !== "" && c.barbsBase !== null ? perStack(String(c.barbsBase), n) : c.barbsBase;
+        }
         for (const m of this.modifiers ?? []) {
             if (m.type === "stat" && m.key && m.value !== "") changes.push({ key: m.key, type: "add", value: m.value, phase: "initial", priority: 20, barbsRow: true } as never);
         }

@@ -2,6 +2,7 @@
  * Small builders so catalog entries read like the ability text instead of like effect JSON.
  */
 import { ELEMENTS, STATUSES, type DamageType, type EffectActionType, type StatKey } from "../config.ts";
+import { stackCount } from "../data/effect.ts";
 import type { AreaSpec, AttackSpec, ChangeSpec, ChoiceSpec, EffectSpec, ModifierSpec, TriggerSpec } from "./types.ts";
 
 /** Flat bonus to a derived stat: `stat("ac", 40)` is "+40 AC", `stat("magicResist", 10)` is "+10% MR". */
@@ -172,9 +173,9 @@ export const CROWD_CONTROL = [
     "confused", "fear", "charmed", "taunted", "slowed", "crippled", "silenced", "blind",
 ];
 
-/** How many copies of a status an actor has (Curse stacks, Paralysis stacks). */
+/** How many stacks of a status an actor has (Curse stacks, Paralysis stacks), over every caster's copy. */
 export function stacksOf(actor: Actor.Implementation | undefined, statusId: string): number {
-    return actor ? actor.effects.filter((e) => e.active && e.statuses.has(statusId)).length : 0;
+    return actor ? actor.effects.filter((e) => e.active && e.statuses.has(statusId)).reduce((sum, e) => sum + stackCount(e), 0) : 0;
 }
 
 /**

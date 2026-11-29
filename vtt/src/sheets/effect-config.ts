@@ -10,7 +10,7 @@ import {
     WEAPON_CATEGORIES,
     WEAPON_FILTERS,
 } from "../config.ts";
-import type { RollModifierData, TriggerData } from "../data/effect.ts";
+import { PULSE_TIMES, type RollModifierData, type TriggerData } from "../data/effect.ts";
 import { bonusCatalog } from "../effects/bonuses.ts";
 import { changeKeyGroups } from "../effects/change-keys.ts";
 import { complete, conditionSuggestions, formulaSuggestions, loadVocabulary, type Suggestion } from "../effects/syntax.ts";
@@ -47,11 +47,14 @@ const BLANK_TRIGGER: TriggerData = {
 
 /** A trigger row's Effect column (and its edit button) only means something for grant/inflict. */
 function syncTriggerRow(row: HTMLElement): void {
-    const grants = GRANT_ACTIONS.has(row.querySelector<HTMLSelectElement>("select[name$='.action']")?.value ?? "");
+    const action = row.querySelector<HTMLSelectElement>("select[name$='.action']")?.value ?? "";
+    const grants = GRANT_ACTIONS.has(action);
+    // Removing stacks names its effect in the same column, but there's nothing to edit from there.
+    const names = grants || action === "removeStacks";
     const cell = row.querySelector<HTMLElement>("td.barbs-trigger-effect");
     if (!cell) return;
-    cell.classList.toggle("muted", !grants);
-    for (const field of cell.querySelectorAll<HTMLSelectElement>("select")) field.disabled = !grants;
+    cell.classList.toggle("muted", !names);
+    for (const field of cell.querySelectorAll<HTMLSelectElement>("select")) field.disabled = !names;
     cell.querySelector<HTMLElement>("[data-action='editGranted']")?.toggleAttribute("hidden", !grants);
 }
 
@@ -128,7 +131,15 @@ export class BarbsEffectConfig extends ActiveEffectConfig {
                 grantedBy: grantedBy.map((e) => ({ id: e.id, name: e.name })),
                 maxStacks: maxStacks >= 999 ? "" : maxStacks,
                 // Sections start open (their add buttons are inside), then stay however they were last left.
-                open: { bonuses: this.#open.bonuses ?? true, actions: this.#open.actions ?? true, triggers: this.#open.triggers ?? true },
+                open: {
+                    bonuses: this.#open.bonuses ?? true,
+                    actions: this.#open.actions ?? true,
+                    triggers: this.#open.triggers ?? true,
+                    // Few effects have an aura: open only if this one does, or it was opened.
+                    aura: this.#open.aura ?? !!(system as { pulse?: { formula?: string } }).pulse?.formula,
+                },
+                pulseAffects: { enemies: "Enemies", allies: "Allies", all: "Everyone" },
+                pulseTimes: PULSE_TIMES,
                 modifiers: system.modifiers.map((m, index) => ({ ...m, index })),
                 // One array underneath: "use" rows are action buttons, listed in their own section; the rest are triggers.
                 // Each keeps its index in the array, which the form fields are named by.
@@ -271,6 +282,8 @@ export class BarbsEffectConfig extends ActiveEffectConfig {
             if (input.name.endsWith(".conditions")) this.#attachCompletion(input, ":", () => suggestions.conditions);
             else if (input.name.endsWith(".value")) this.#attachCompletion(input, ".", () => suggestions.formula);
         }
+        const aura = this.element.querySelector<HTMLInputElement>('input[name="system.pulse.formula"]');
+        if (aura) this.#attachCompletion(aura, ".", () => suggestions.formula);
     }
 
     protected override _onClose(options: never): void {

@@ -5,7 +5,7 @@
  * states, sheet actions, and hooks into rolls and ability use. Everything here runs inside functions, so importing
  * other system modules is safe despite the passive ↔ roll module cycle.
  */
-import { CROWD_CONTROL, status, stat, vulnerable } from "../abilities/helpers.ts";
+import { CROWD_CONTROL, stacksOf, status, stat, vulnerable } from "../abilities/helpers.ts";
 import { RANGED_WEAPONS } from "../config.ts";
 import type { PassiveAutomation, PassiveHandle } from "./types.ts";
 
@@ -376,7 +376,7 @@ export const PASSIVE_AUTOMATION: Record<string, PassiveAutomation> = {
             info.tags.includes("ice") ? [{ key: "passive.frostbite", label: "Consume Frostbite on your target (+50% ice each)", type: "checkbox", default: false }] : [],
         rollHook: (builder, info) => {
             if (!info.choices["passive.frostbite"] || !info.targets[0]) return;
-            const stacks = info.targets[0].effects.filter((e) => e.statuses.has("frostbite")).length;
+            const stacks = stacksOf(info.targets[0], "frostbite");
             if (stacks) builder.addMultiplier("ice", 50 * stacks).addNote(`Frostbite: consumed ${stacks} stack(s).`);
         },
         afterUse: async (info) => {

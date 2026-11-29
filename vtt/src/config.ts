@@ -263,6 +263,7 @@ export const TRIGGER_ACTIONS = {
     spend: "Spend a resource (stops if you can't)",
     extend: "Extend this effect (and what its concentration holds) by N rounds",
     addStack: "Add N stacks to this effect (Type: the most it can have)",
+    removeStacks: "Remove N stacks of an effect on yourself (Effect: which; blank = this one. Value blank = all)",
     endConcentration: "End the concentration this belongs to",
     // Only for "You would take damage": they change the damage before it lands.
     reduceDamage: "Reduce that damage by %",

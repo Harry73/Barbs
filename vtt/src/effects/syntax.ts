@@ -68,6 +68,7 @@ function rollFacts(v: Vocabulary): Suggestion[] {
         { text: "hand:dual", hint: "a dual-wield attack" },
         { text: "area", hint: "an area attack" },
     );
+    for (const shape of ["line", "cone", "circle", "square", "battlefield"]) out.push({ text: `area:${shape}`, hint: `a ${shape} area attack` });
     for (const a of v.abilities) out.push({ text: `ability:${slug(a)}`, hint: `the ability ${a}` });
     for (const c of v.classes) out.push({ text: `ability:class:${slug(c)}`, hint: `a ${c} ability` });
     for (const t of v.tags) out.push({ text: `ability:tag:${slug(t)}`, hint: `an ability tagged ${t}` });
@@ -81,6 +82,7 @@ function creatureFacts(prefix: keyof typeof WHO, v: Vocabulary): Suggestion[] {
     for (const t of v.creatureTypes) out.push({ text: `${prefix}:type:${t}`, hint: `${who}: a ${t} (Creature types)` });
     for (const s of STATUSES) out.push({ text: `${prefix}:status:${s.id}`, hint: `${who}: ${s.name}` });
     for (const e of v.effects) out.push({ text: `${prefix}:effect:${slug(e)}`, hint: `${who}: has the effect ${e}` });
+    for (const e of v.effects) out.push({ text: `${prefix}:stacks:${slug(e)}`, hint: `${who}: stacks of ${e}, ${NUMERIC}` });
     out.push(
         { text: `${prefix}:buffs`, hint: `${who}: how many buffs, ${NUMERIC}` },
         { text: `${prefix}:health:percent`, hint: `${who}: health %, ${NUMERIC}` },
@@ -101,6 +103,8 @@ export function conditionSuggestions(v: Vocabulary): Suggestion[] {
         ...rollFacts(v),
         { text: "in-combat", hint: "you're in a combat that has started" },
         ...creatureFacts("self", v),
+        // What you've attacked with this turn (src/rules/turn-memory.ts).
+        ...rollFacts(v).map((s) => ({ text: `self:this-turn:${s.text}`, hint: `this turn you made an attack that was: ${s.hint}` })),
         ...creatureFacts("target", v),
         ...creatureFacts("attacker", v),
         ...rollFacts(v).map((s) => ({ text: `attack:${s.text}`, hint: `the attack on you: ${s.hint}` })),
@@ -207,6 +211,11 @@ const GROUP_HINTS: Record<string, string> = {
     "target:status:": "the target has a status",
     "attacker:status:": "the attacker has a status",
     "self:effect:": "you have an effect, by name",
+    "self:stacks:": "how many stacks of an effect you have",
+    "target:stacks:": "how many stacks of an effect the target has",
+    "attacker:stacks:": "how many stacks of an effect the attacker has",
+    "self:this-turn:": "what you've attacked with this turn (cleared when your turn starts)",
+    "area:": "the area's shape",
     "target:effect:": "the target has an effect, by name",
     "attacker:effect:": "the attacker has an effect, by name",
     "target:mark:": "the target has an effect or status you put on them",

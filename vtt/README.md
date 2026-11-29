@@ -209,8 +209,12 @@ row, explanations on hover, and collapsible Bonuses and Triggers sections):
 
 - **Category**: buff (counts against Buff Limit, removed when Downed), condition (resistible), or other.
 - **Single use**: deleted after the first roll it modifies (Assassin's Focus).
-- **Pulse**: damage the bearer deals to creatures within a radius at the start of each of their turns (Fiery Temper).
-  The combat tracker posts it as a card already targeting everyone in range.
+- **Max stacks**: 1, and applying the effect again from the same source replaces it; more, and it stacks instead (see
+  Stacks and copies below).
+- **Aura damage** (pulse): damage the bearer deals to creatures within a radius each turn (Fiery Temper): at the start
+  of their turn, the end of it, or the end of every creature's turn. The combat tracker posts it as a card already
+  targeting everyone in range, and a turn it comes to 0 posts nothing. "Ignores defenses" is health lost outright: just
+  the formula, with none of the bearer's damage bonuses, and no AC, MR, or damage reduction.
 - **Bonuses**: one list of everything the effect gives, each row picked from a searchable list.
   - **Stat bonuses** (attributes, AC, Evasion, MR, CR, resists, vulnerability, immunities, skill bonuses, initiative,
     buff/enchant effectiveness, minion bonuses, concentration, Downed Health) are always on while the effect is
@@ -244,9 +248,14 @@ field where commas mean "and", `|` "or", `!` "not", and numbers compare. They're
 plain facts about the situation (`src/rules/roll-options.ts`):
 
 - the roll: `roll:physical`, `weapon:bow`, `weapon:ranged`, `ranged`/`melee`, `hand:dual`, `ability:tag:spell`,
-  `ability:class:sniper`, `area`, `in-combat`
+  `ability:class:sniper`, `area` (and its shape: `area:line`, `area:cone`, `area:circle`...), `in-combat`
 - the roller (`self:`) and each target (`target:`): `type:demon`, `status:prone`, `effect:rage`, `health:percent`,
-  `buffs`, `level`; plus `target:mark:<name>` for effects the roller put on the target, and `target:distance`
+  `buffs`, `level`, `stacks:<effect>` (to compare: `self:stacks:charge >= 3`); plus `target:mark:<name>` for effects
+  the roller put on the target, and `target:distance`
+- what the roller attacked with this turn: `self:this-turn:<roll fact>`, like `self:this-turn:ability:tag:spell`
+  (`src/rules/turn-memory.ts`). Every attack in a started combat adds its roll's facts, and the list is cleared when
+  the creature's turn starts (and when combat starts or ends). It's the union over the turn's attacks, so two facts
+  can be true from two different attacks.
 
 Modifiers whose conditions mention the target are worked out per target when damage is applied ("double damage to
 demons" is a 100% multiplier with `target:type:demon`). Abilities can declare the same through `AttackSpec.conditional`.
@@ -266,6 +275,22 @@ the facts; ability names, classes, and tags come from the abilities compendium, 
 the world. To see what a roll actually had, right-click its card in chat and pick **View roll facts**: the roll's
 facts, and each current target's as Apply would see them.
 
+**Example: a unique weapon.** The old game's Charge staff ("when you end your turn, if you haven't cast an attack
+spell this turn, gain a stack of Charge...") is built from these parts alone, no code (the "Charge staff" live test
+builds it the same way):
+
+- A **Charge** template on the staff: Max stacks blank (no limit), Ends with combat.
+- The staff's effect:
+  - Bonuses: multiplier `20 * @self.stacks.charge` if `ability:tag:spell, ability:tag:attack`, and the same again if
+    also `area:line` (40% per stack for lines). A held weapon's bonuses apply to spells too.
+  - Aura damage: `50 * @self.stacks.charge` physical, within 50 ft, enemies, end of every creature's turn, ignores
+    defenses.
+  - Triggers: end of your turn, if `!self:this-turn:ability:tag:spell`, grant Charge; you attack, if
+    `ability:tag:spell, ability:tag:attack`, remove all stacks of Charge (after the roll, so the bonus counted them);
+    combat ends: restore `20 * @self.stacks.charge` mana (before Charge goes with the combat).
+  - Actions: "Expend 3 Charge" (free): remove 3 stacks of Charge, then a reminder about the extra Major Action. Without
+    3 stacks it stops at the first row. Action economy isn't tracked, so the Major Action is the reminder.
+
 **Formula values** (`src/rules/formula.ts`): any number on a modifier or change can be a formula, like
 `20 * @self.buffs`, `50 * @target.marks.pursued`, or `2d10 * @target.statuses.cursed`. `@self`, `@target`, and (for
 incoming modifiers) `@attacker` carry `buffs`, `conditions`, `level`, `health.value/max/percent/missingPercent`, and
@@ -281,7 +306,8 @@ get `@self` through `BarbsActiveEffect`, which also evaluates the arithmetic cor
   defender's view: `attack:`, `attacker:`, `attacker:distance`, `origin:attacker`), an optional % chance, and an
   optional once-per-turn/round limit.
 - Do: restore health/stamina/mana to yourself, grant yourself an effect, inflict an effect on the other creature
-  (rolling CR if it's a condition), damage the other creature, or post a reminder. Values are formulas with `@self`,
+  (rolling CR if it's a condition), damage the other creature, remove stacks of an effect on yourself (Effect column:
+  which; blank = this one; Value: how many, blank = all; stops if there aren't enough), or post a reminder. Values are formulas with `@self`,
   `@other` (also `@target` / `@attacker` by role), and `@hit.damage` on hits.
 
 Granted and inflicted effects are **template** effects on the same item or actor (templates never apply by
@@ -306,9 +332,20 @@ one targeted. Other trigger actions that came with them work in ordinary trigger
 effect by N rounds (for an effect held by concentration, everything that concentration holds, through the GM), and
 end the concentration this effect belongs to. Free reactions are listed with reactions.
 
-**Stacks on one effect**: an effect can count stacks instead of being copied (`flags.barbs.stacks`). The "Add a
-stack" action raises it (Value: how many; Type: the most it can have), the effect's own formulas read it as
-`@effect.stacks`, `@self.stacks.<name>` counts it, and the effects panel shows it as ×N.
+**Stacks and copies** (`src/data/effect.ts`, `applyEffectToActor`): the same effect from the same source (same
+ability or template, same caster) never piles up as copies. If it doesn't stack (Max stacks 1), the new one replaces
+the old. If it stacks, it becomes one effect with a count (`flags.barbs.stacks`, shown as ×N): the new application
+takes the old one's place with one more stack, up to Max stacks, and the duration starts over. A stacking effect's
+numbers count once per stack: stat bonuses and bonus amounts are multiplied, and dice are rolled once per stack (two
+Bleeds tick 1d10 + 1d10). Blocks, switches like "can't miss", conversions, and on-hit statuses don't multiply. The
+same effect from someone else is its own copy, with its own stacks, so two players' buffs on one character stay
+separate. A non-stacking status still replaces whoever applied it (a second Burn replaces the first). Counts follow
+the stacks: `@self.stacks.<name>`, `statuses.<id>`, Curse and Frostbite counts, and Eerie Mists (each stack is a
+condition), while Buff Limit counts a stacked buff once. Undo takes back one stack.
+
+Some effects are counters instead (Analytical Shooter): Max stacks 1, a count raised by the "Add stacks" action
+(Value: how many; Type: the most it can have), and formulas that read it as `@effect.stacks`. Their numbers don't
+multiply on their own. "Remove stacks" lowers either kind.
 
 Abilities with buttons (`action()` in `src/abilities/helpers.ts`): Analytical Shooter (one buff; "Keep aiming" while
 concentrating adds a stack worth +10% crit chance / +25% crit damage, capped at 100% / 200%, and attacking ends the

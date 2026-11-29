@@ -237,7 +237,7 @@ export class AttackBuilder {
     #accuracy = 0;
     #lethality = 0;
     /** What the roll is for, so conditions can see it. Set by setFacts() before applyEffects(). */
-    #facts: { tags?: string[]; abilityName?: string | null; className?: string | null; hand?: string; area?: boolean; targets?: Actor.Implementation[] } =
+    #facts: { tags?: string[]; abilityName?: string | null; className?: string | null; hand?: string; area?: boolean | string; targets?: Actor.Implementation[] } =
         {};
     /** Modifiers whose conditions depend on the target, resolved later. */
     #deferredDamage: { conditions: string; type: DamageKey; formula: string }[] = [];
@@ -382,7 +382,7 @@ export class AttackBuilder {
     }
 
     /** Describe the roll for conditions (ability tags, class, hand, whether it's an area, who's targeted). */
-    setFacts(facts: { tags?: string[]; abilityName?: string | null; className?: string | null; hand?: string; area?: boolean; targets?: Actor.Implementation[] }): this {
+    setFacts(facts: { tags?: string[]; abilityName?: string | null; className?: string | null; hand?: string; area?: boolean | string; targets?: Actor.Implementation[] }): this {
         this.#facts = { ...this.#facts, ...facts };
         return this;
     }

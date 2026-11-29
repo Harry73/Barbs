@@ -30,8 +30,13 @@ unautomated abilities and passives with their rulebook text.
 
 ## Rough edges
 
-- **Stacks**: adding a stack ("Keep aiming") has no undo, and the effect config has no field to set an effect's stack
-  count by hand (it's `flags.barbs.stacks`).
+- **Stacks**: the "Add stacks" and "Remove stacks" actions have no undo (re-applying a stacking effect does), and the
+  effect config has no field to set an effect's stack count by hand (it's `flags.barbs.stacks`).
+- **Rulings to confirm on stacking**: re-applying a stacking effect from the same source restarts the whole stack's
+  duration (before, each copy kept its own, and the oldest dropped off first); the same buff from two casters is two
+  separate effects that both apply (before, the second replaced the first unless they stacked).
+- **"At the end of each turn"** in item text: read as every creature's turn (the aura's "End of every creature's turn"
+  option). If the table means only the bearer's, it's the "End of your turn" option instead.
 - **Drag To Hell**: the caster's "chained" effect (which holds the Pull button) isn't tied to the target's condition;
   delete it by hand if the condition ends early.
 - **Analytical Shooter**: concentration links every effect from the cast, so a melee attack while aiming ends the

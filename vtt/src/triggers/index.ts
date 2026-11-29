@@ -96,6 +96,11 @@ export async function fireTriggers(bearer: Actor.Implementation | null | undefin
             if (trigger.consume) await consumeEffect(effect);
         }
     }
+    // Remember the attack for "this turn" conditions, after its own triggers (which see the turn so far).
+    if (event === "attack" && ctx.options) {
+        const { recordTurnFacts } = await import("../rules/turn-memory.ts");
+        await recordTurnFacts(bearer, ctx.options);
+    }
 }
 
 /**
@@ -391,6 +396,36 @@ export async function runAction(
             }
             if (effect.isOwner) await effect.update({ [`flags.${SYSTEM_ID}.stacks`]: next } as never);
             else ui.notifications?.warn(`You can't change ${effect.name}.`);
+            return true;
+        }
+        case "removeStacks": {
+            // Spend stacks (a weapon's Charge): the named effect on the bearer, every copy of it, oldest first. A
+            // stacking effect that runs out is removed; a counter (Analytical Shooter) just goes back to 0. Asking for
+            // more than there are stops the action, like spending a resource you don't have.
+            const { maxStacksOf, stackCount, stacksOf } = await import("../data/effect.ts");
+            const name = (trigger.effect || "").trim();
+            const pool = (name ? bearer.effects.filter((e) => e.active && e.name === name) : [effect]) as ActiveEffect.Implementation[];
+            const counts = (e: ActiveEffect.Implementation) => (maxStacksOf(e) > 1 ? stackCount(e) : stacksOf(e));
+            const have = pool.reduce((sum, e) => sum + counts(e), 0);
+            const all = !trigger.value || trigger.value.trim().toLowerCase() === "all";
+            let take = all ? have : Math.round(evaluateNumber(trigger.value, data()));
+            if (take <= 0) return true;
+            if (take > have) {
+                ui.notifications?.warn(`${bearer.name} needs ${take} stack(s) of ${name || effect.name} (has ${have}).`);
+                return false;
+            }
+            for (const e of pool) {
+                if (!take) break;
+                const used = Math.min(take, counts(e));
+                take -= used;
+                const left = counts(e) - used;
+                if (!e.isOwner) {
+                    ui.notifications?.warn(`You can't change ${e.name}.`);
+                    continue;
+                }
+                if (left <= 0 && maxStacksOf(e) > 1) await e.delete();
+                else await e.update({ [`flags.${SYSTEM_ID}.stacks`]: left } as never);
+            }
             return true;
         }
         case "endConcentration": {

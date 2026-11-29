@@ -3,7 +3,7 @@
     <label data-tooltip="Buffs count against Buff Limit and are removed when Downed. Conditions roll Condition Resist when applied from a card.">
       Category <select name="system.category">{{selectOptions categoryChoices selected=barbs.category}}</select>
     </label>
-    <label data-tooltip="How many copies can be on one creature. 1 = a new one replaces the old; blank = no limit.">
+    <label data-tooltip="1 = applying it again (from the same source) replaces it. More = it stacks instead: one effect with a count, up to this many (blank = no limit), and its bonuses count once per stack. The same effect from someone else is a separate copy.">
       Max stacks <input type="number" class="barbs-short" name="flags.barbs.maxStacks" value="{{maxStacks}}" min="1" step="1" placeholder="∞" />
     </label>
     <label class="barbs-check" data-tooltip="Removed after the first roll it modifies, like Assassin's Focus.">
@@ -62,6 +62,21 @@
       <tr><td colspan="8"><a class="barbs-add" data-action="addModifier"><i class="fa-solid fa-plus"></i> Add bonus</a></td></tr>
     </tfoot>
   </table>
+  </details>
+
+  <details class="barbs-section" data-section="aura" {{#if open.aura}}open{{/if}}>
+    <summary>
+      <span class="barbs-section-title">Aura damage</span> {{#if barbs.pulse.formula}}<span class="barbs-count">1</span>{{/if}}
+      <i class="fa-solid fa-circle-question barbs-help-icon" data-tooltip="Damage to everyone around the bearer each turn (Fiery Temper), posted as a card to Apply. Blank = none; a turn it comes to 0 posts nothing. Ignores defenses = health lost outright: none of your damage bonuses, and no AC, MR, or damage reduction."></i>
+    </summary>
+    <div class="barbs-aura">
+      <label>Damage <input type="text" name="system.pulse.formula" value="{{barbs.pulse.formula}}" placeholder="4d12, 50 * @self.stacks.charge" /></label>
+      <label>Type <select name="system.pulse.damageType">{{selectOptions damageTypeChoices selected=barbs.pulse.damageType}}</select></label>
+      <label>Within <input type="number" class="barbs-short" name="system.pulse.radius" value="{{barbs.pulse.radius}}" min="0" step="5" /> ft</label>
+      <label>Hits <select name="system.pulse.affects">{{selectOptions pulseAffects selected=barbs.pulse.affects}}</select></label>
+      <label>When <select name="system.pulse.when">{{selectOptions pulseTimes selected=barbs.pulse.when}}</select></label>
+      <label class="barbs-check"><input type="checkbox" name="system.pulse.trueDamage" {{checked barbs.pulse.trueDamage}} /> Ignores defenses</label>
+    </div>
   </details>
 
   {{#unless hideTriggers}}

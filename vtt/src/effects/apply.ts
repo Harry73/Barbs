@@ -6,7 +6,8 @@
  */
 import { DAMAGE_STYLES, STATUSES, SYSTEM_ID } from "../config.ts";
 import type { CreatureModel } from "../data/actor/creature.ts";
-import type { BarbsEffectModel } from "../data/effect.ts";
+import { maxStacksOf, stackCount, type BarbsEffectModel } from "../data/effect.ts";
+import { sameActor } from "../rules/roll-options.ts";
 import { isEmptyUndo, mergeUndo, snapshotEffect, UNDO_ROW, type RemovedEffect, type UndoRecord } from "../chat/undo.ts";
 import { applyHealthChange, reduceDamage, type DamageKey, type ReducedDamage } from "../rules/damage-math.ts";
 import { incomingTotal, type AttackContext } from "./incoming.ts";
@@ -187,18 +188,28 @@ export async function applyEffect(
         data = { ...data, duration, ...(start ? { start } : {}) };
     }
 
-    // Matching effects (same ability, or sharing a status) replace each other, unless the effect stacks; then the
-    // oldest copies go once the stack limit is reached.
+    // Re-application. The same effect from the same source (same ability or template, same caster) either overwrites
+    // the old one or, if it stacks, takes its place with one more stack: one effect with a count, never a pile of
+    // copies. From someone else it's its own copy. A non-stacking status still replaces whoever applied it (a second
+    // Burn replaces the first). The stack's duration starts over.
     const sourceKey = foundry.utils.getProperty(data, `flags.${SYSTEM_ID}.sourceKey`);
-    const maxStacks = Number(foundry.utils.getProperty(data, `flags.${SYSTEM_ID}.maxStacks`) ?? 1) || 1;
+    const casterUuid = foundry.utils.getProperty(data, `flags.${SYSTEM_ID}.casterUuid`) as string | undefined;
+    const maxStacks = maxStacksOf(data);
     const statuses = new Set((data.statuses as string[] | undefined) ?? []);
-    const matching = target.effects
-        .filter((e) => {
-            const key = foundry.utils.getProperty(e, `flags.${SYSTEM_ID}.sourceKey`);
-            return (!!sourceKey && key === sourceKey) || [...e.statuses].some((s) => statuses.has(s));
-        })
-        .sort((a, b) => ((a._stats as { createdTime?: number }).createdTime ?? 0) - ((b._stats as { createdTime?: number }).createdTime ?? 0));
-    const replaced = matching.slice(0, Math.max(0, matching.length - (maxStacks - 1)));
+    const sameSource = (e: ActiveEffect.Implementation) => {
+        const theirs = foundry.utils.getProperty(e, `flags.${SYSTEM_ID}.casterUuid`) as string | undefined;
+        const key = foundry.utils.getProperty(e, `flags.${SYSTEM_ID}.sourceKey`);
+        return (theirs === casterUuid || sameActor(theirs, casterUuid)) && (sourceKey ? key === sourceKey : !key && e.name === data.name);
+    };
+    const replaced = (target.effects.contents as ActiveEffect.Implementation[]).filter((e) => {
+        if (maxStacks > 1) return sameSource(e) && e.name === data.name;
+        return sameSource(e) || (maxStacksOf(e) <= 1 && [...e.statuses].some((s) => statuses.has(s)));
+    });
+    if (maxStacks > 1 && replaced.length) {
+        const had = replaced.reduce((sum, e) => sum + stackCount(e), 0);
+        const adding = Math.max(1, Number(foundry.utils.getProperty(data, `flags.${SYSTEM_ID}.stacks`)) || 1);
+        data = foundry.utils.mergeObject(foundry.utils.deepClone(data), { flags: { [SYSTEM_ID]: { stacks: Math.min(maxStacks, had + adding) } } });
+    }
     const replacedSnapshots = replaced.map((e) => snapshotEffect(e as ActiveEffect.Implementation));
     if (replaced.length) await target.deleteEmbeddedDocuments("ActiveEffect", replaced.map((e) => e.id!));
 
@@ -727,9 +738,10 @@ async function eerieMists(target: Actor.Implementation, data: Record<string, unk
     if ((data.system as { category?: string } | undefined)?.category !== "condition") return;
     const caster = await casterOf(data);
     if (!hasPassive(caster, "Eerie Mists")) return;
-    const conditions = target.effects.filter(
-        (e) => (e.system as unknown as BarbsEffectModel).category === "condition" && !foundry.utils.getProperty(e, `flags.${SYSTEM_ID}.eerieMists`),
-    ).length;
+    // Each stack is a distinct condition (Cold Snap's note).
+    const conditions = target.effects
+        .filter((e) => (e.system as unknown as BarbsEffectModel).category === "condition" && !foundry.utils.getProperty(e, `flags.${SYSTEM_ID}.eerieMists`))
+        .reduce((sum, e) => sum + stackCount(e), 0);
     const old = target.effects.filter((e) => !!foundry.utils.getProperty(e, `flags.${SYSTEM_ID}.eerieMists`));
     if (old.length) await target.deleteEmbeddedDocuments("ActiveEffect", old.map((e) => e.id!));
     await target.createEmbeddedDocuments("ActiveEffect", [

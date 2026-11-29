@@ -11,6 +11,8 @@
  */
 import { CROWD_CONTROL } from "./helpers.ts";
 import type { CreatureModel } from "../data/actor/creature.ts";
+import { PULSE_TIMES, type PulseData } from "../data/effect.ts";
+import type { DamageKey } from "../rules/damage-math.ts";
 import type { AbilityModel, EquipmentModel } from "../data/item/models.ts";
 import { applyEffectToActor, applyHealingToActor, applyShieldingToActor } from "../effects/apply.ts";
 import { AttackBuilder, mainWeapon, offhandWeapon, weaponsFor, type AttackResult, type Hand } from "../rolls/attack.ts";
@@ -85,7 +87,7 @@ function prepareAttack(
     spec: AttackSpec,
     ctx: UseContext,
     damage = spec.damage,
-    { skipSingleUse = false, area = false }: { skipSingleUse?: boolean; area?: boolean } = {},
+    { skipSingleUse = false, area = false }: { skipSingleUse?: boolean; area?: boolean | string } = {},
 ): AttackBuilder {
     const { rollType, scaling = rollType === "magic" ? "magic" : "weapon" } = spec;
     const { weapon, offWeapon } = scaling === "weapon" ? weaponsFor(actor, ctx.hand) : { weapon: null, offWeapon: null };
@@ -161,7 +163,8 @@ async function rollAttack(
     ctx: UseContext,
     info: PassiveRollInfo,
     combo: boolean,
-    area = false,
+    /** The area's shape ("line", "cone"...), for the area:<shape> fact; false for a targeted attack. */
+    area: string | false = false,
 ): Promise<{ result: AttackResult; tiers: TierResult[] }> {
     const finish = (builder: AttackBuilder) => {
         builder.applyPassives(info);
@@ -371,7 +374,7 @@ export async function runAutomation(opts: RunOptions): Promise<void> {
     // Each shot of a volley is its own attack roll (the first is `result`, the rest are rolled here).
     const shotResults: AttackResult[] = [];
     if (attack) {
-        ({ result, tiers } = await rollAttack(actor, attack, ctx, rollInfo, tags.includes("combo"), !!area));
+        ({ result, tiers } = await rollAttack(actor, attack, ctx, rollInfo, tags.includes("combo"), area ? area.shape : false));
         if (result.rollType !== "healing") {
             const { fireTriggers } = await import("../triggers/index.ts");
             await fireTriggers(actor, "attack", { options: new Set(result.rollOptions), sourceName: opts.title });
@@ -644,7 +647,7 @@ export async function runAutomation(opts: RunOptions): Promise<void> {
             tags,
             abilityName: opts.title,
             className,
-            area: !!area,
+            area: area ? area.shape : false,
         }),
         // Self-heals were already applied; don't offer to apply them again.
         healing: result?.rollType === "healing" && !heal?.self ? (result.totals.healing ?? 0) : undefined,
@@ -774,7 +777,7 @@ export async function runAutomation(opts: RunOptions): Promise<void> {
 export async function postPulse(
     actor: Actor.Implementation,
     effect: ActiveEffect.Implementation,
-    pulse: { formula: string; damageType: string; radius: number; affects: "enemies" | "allies" | "all" },
+    pulse: PulseData,
 ): Promise<void> {
     const token = (actor.getActiveTokens(true) as Token.Implementation[])[0];
     if (!token || !canvas?.tokens) return;
@@ -785,13 +788,18 @@ export async function postPulse(
     const type = (pulse.damageType || "physical") as AttackSpec["damage"][number]["type"];
     const spec: AttackSpec = { rollType: type === "physical" ? "physical" : "magic", damage: [{ formula: pulse.formula, type }] };
     const ctx = makeContext(actor, null, {});
-    const result = await prepareAttack(actor, spec, ctx, spec.damage, { skipSingleUse: true, area: true }).evaluate({});
+    // Health lost outright is just the formula: none of the bearer's damage bonuses apply.
+    const builder = pulse.trueDamage
+        ? new AttackBuilder(actor, { rollType: spec.rollType }).addDamage(pulse.formula, type as DamageKey)
+        : prepareAttack(actor, spec, ctx, spec.damage, { skipSingleUse: true, area: "circle" });
+    const result = await builder.evaluate({});
+    if (!result.hits.some((h) => Object.values(h.totals).some((v) => (v ?? 0) > 0))) return;
     await postCard(
         actor,
         {
             title: effect.name,
             img: effect.img ?? "icons/svg/aura.svg",
-            subtitle: "Start of turn",
+            subtitle: PULSE_TIMES[pulse.when ?? "start"],
             result,
             notes: [`Everyone ${pulse.affects === "enemies" ? "hostile " : ""}within ${pulse.radius} ft: ${targets.map((t) => esc(t.name)).join(", ") || "no one"}.`],
         },
@@ -809,6 +817,7 @@ export async function postPulse(
                 unblockableChance: result.unblockableChance,
                 // An aura hits everyone around the bearer: not a targeted attack, so no Evasion.
                 evadable: false,
+                trueDamage: !!pulse.trueDamage,
                 lifesteal: result.lifesteal,
                 accuracy: result.accuracy,
                 evasionReduction: result.evasionReduction,

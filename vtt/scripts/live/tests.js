@@ -290,7 +290,7 @@ test("an on-hit template grant stacks up to its cap", async ({ caster, tokens })
         await click(card, "applyAll");
         await sleep(400);
     }
-    equal(caster.effects.filter((e) => e.name === "Battle Fervor").length, 2, "Battle Fervor copies after 3 hits (cap 2)");
+    equal(JSON.stringify(stacksOn(caster, "Battle Fervor")), "[2]", "one Battle Fervor at 2 stacks after 3 hits (cap 2)");
     const t0 = Date.now();
     await caster.weaponAttack(bow);
     const card = await latestCard("Fervor Bow", t0);
@@ -675,6 +675,194 @@ test("stat bonus rows count once, however often the actor updates", async ({ cas
     equal(caster.system.derived.stats.ac.value, 15, "10 AC + 5, not + 5 per update");
 });
 
+/** A second character with a token next to the first, for "the same buff from someone else". */
+async function secondCaster(scene) {
+    const actor = await makeActor("Caster 2", "character");
+    const data = (await actor.getTokenDocument({ x: 200, y: 400, disposition: CONST.TOKEN_DISPOSITIONS.FRIENDLY, actorLink: true })).toObject();
+    const [doc] = await scene.createEmbeddedDocuments("Token", [data]);
+    await until(() => canvas.tokens.get(doc.id), "Caster 2's token");
+    return actor;
+}
+const stacksOn = (actor, name) => actor.effects.filter((e) => e.name === name).map((e) => e.getFlag("barbs", "stacks") ?? 1);
+
+test("stacking: the same buff again adds a stack (up to its max), not a copy", async ({ caster }) => {
+    const moonwalk = await learn(caster, "Dancer", "Moonwalk");
+    const speed = () => caster.system.derived.stats.speed.value;
+    const base = speed();
+    for (let i = 0; i < 5; i++) await withChoices({ combo: false }, () => caster.useAbility(moonwalk));
+    await until(() => stacksOn(caster, "Moonwalk")[0] === 4, "4 stacks");
+    equal(JSON.stringify(stacksOn(caster, "Moonwalk")), "[4]", "one Moonwalk effect, 4 stacks (its max), after 5 casts");
+    equal(speed(), base + 40, "+10 speed per stack");
+});
+
+test("stacking: someone else's copy is separate; undo takes back one stack", async ({ caster, enemy1, tokens, scene }) => {
+    const other = await secondCaster(scene);
+    const dance = await learn(caster, "Dancer", "Belly Dance");
+    const otherDance = await learn(other, "Dancer", "Belly Dance");
+    const name = "Belly Dance (10% Weaken)";
+    target(tokens.enemy1);
+    const applyFrom = async (actor, item) => {
+        const t0 = Date.now();
+        await withChoices({ combo: false }, () => actor.useAbility(item));
+        await click(await latestCard("Belly Dance", t0), "applyAll");
+        return t0;
+    };
+    await applyFrom(caster, dance);
+    const second = await applyFrom(caster, dance);
+    equal(JSON.stringify(stacksOn(enemy1, name)), "[2]", "the same caster twice: one effect, 2 stacks");
+    const weaken = enemy1.effects.find((e) => e.name === name).system.modifiers[0].value;
+    equal(weaken, "(-10) * 2", "its Weaken counts per stack");
+    await applyFrom(other, otherDance);
+    equal(JSON.stringify(stacksOn(enemy1, name).sort()), "[1,2]", "another caster's is its own copy");
+    // Undo the first caster's second application: back to one stack.
+    const msg = game.messages.contents.filter((m) => m.timestamp >= second && m.getFlag("barbs", "undo")?.actorUuid === enemy1.uuid)[0];
+    await click(msg, "undo");
+    await until(() => JSON.stringify(stacksOn(enemy1, name).sort()) === "[1,1]", "the undone stack");
+});
+
+/**
+ * The Charge staff, built from the effect editor's parts: a "Charge" template (stacking, ends with combat), and the
+ * staff's own effect with the bonuses, aura, triggers, and button that read and spend it.
+ */
+async function chargeStaff(actor) {
+    const spellAttack = "ability:tag:spell, ability:tag:attack";
+    const staff = await equip(
+        actor,
+        "Stormcaller",
+        "mainHand",
+        weaponSys("staff"),
+        [
+            { type: "multiplier", value: "20 * @self.stacks.charge", conditions: spellAttack },
+            { type: "multiplier", value: "20 * @self.stacks.charge", conditions: `${spellAttack}, area:line` },
+        ],
+        [
+            { event: "turnEnd", conditions: "!self:this-turn:ability:tag:spell", action: "grant", effect: "Charge" },
+            { event: "attack", conditions: spellAttack, action: "removeStacks", effect: "Charge" },
+            { event: "use", label: "Expend 3 Charge", actionType: "free", action: "removeStacks", effect: "Charge", value: "3" },
+            { event: "use", label: "Expend 3 Charge", actionType: "free", action: "note", value: "A special Major Action this turn, for casting a spell." },
+            { event: "combatEnd", action: "restore", type: "mana", value: "20 * @self.stacks.charge" },
+        ],
+    );
+    const main = staff.effects.contents[0];
+    await main.update({ "system.pulse": { formula: "50 * @self.stacks.charge", damageType: "physical", radius: 50, affects: "enemies", when: "everyEnd", trueDamage: true } });
+    await staff.createEmbeddedDocuments("ActiveEffect", [
+        { name: "Charge", transfer: false, system: { template: true, endsWithCombat: true }, flags: { barbs: { maxStacks: 999 } } },
+    ]);
+    return staff;
+}
+
+test("Charge staff: stacks, spends, aura, button, and mana at the end", async ({ caster, tokens, scene }) => {
+    await chargeStaff(caster);
+    const slash = await learn(caster, "Aeromancer", "Wind Slash");
+    const pump = await learn(caster, "Aquamancer", "Hydro Pump");
+    const percent = (card) => Object.values(card.getFlag("barbs", "card").damage.multipliers).flat().reduce((a, [, p]) => a + p, 0);
+    const aimLine = () => {
+        const original = canvas.regions.placeRegion;
+        canvas.regions.placeRegion = async (data) => {
+            const s0 = data.shapes[0];
+            const to = tokens.enemy2.center;
+            const rotation = Math.toDegrees(Math.atan2(to.y - s0.y, to.x - s0.x));
+            const inside = new Set([tokens.enemy1, tokens.enemy2].map((t) => `${t.center.x},${t.center.y}`));
+            return { shapes: [{ ...s0, rotation }], polygonTree: { testPoint: (p) => inside.has(`${p.x},${p.y}`) }, toObject: () => ({ ...data }) };
+        };
+        return () => (canvas.regions.placeRegion = original);
+    };
+    const cast = async (item, title) => {
+        const t = Date.now();
+        const restore = item === pump ? aimLine() : () => {};
+        try { await withChoices({}, () => caster.useAbility(item)); } finally { restore(); }
+        return latestCard(title, t);
+    };
+    // Each spell's multipliers without any Charge (out of combat, so nothing is remembered for the turn).
+    target(tokens.enemy1);
+    const slashBase = percent(await cast(slash, "Wind Slash"));
+    const pumpBase = percent(await cast(pump, "Hydro Pump"));
+    const charge = () => caster.effects.filter((e) => e.name === "Charge").map((e) => e.getFlag("barbs", "stacks") ?? 1)[0] ?? 0;
+    const combat = await Combat.create({ scene: scene.id, active: true });
+    await combat.createEmbeddedDocuments(
+        "Combatant",
+        [tokens.caster, tokens.enemy1, tokens.enemy2].map((t, i) => ({ tokenId: t.id, sceneId: scene.id, actorId: t.actor.id, initiative: 30 - 10 * i })),
+    );
+    await combat.startCombat();
+    const auras = (after) => game.messages.contents.filter((m) => m.timestamp >= after && m.getFlag("barbs", "card")?.sourceName === "Caster's Stormcaller");
+    /** End turns until it's the caster's again (a full round), or just the caster's own turn. */
+    const endTurn = async () => {
+        const before = combat.turn;
+        await combat.nextTurn();
+        await until(() => combat.turn !== before, "the next turn");
+        await sleep(400);
+    };
+    const round = async () => { for (let i = 0; i < 3; i++) await endTurn(); };
+    try {
+        equal(combat.combatant.actor.id, caster.id, "the caster goes first");
+        // 1. End the turn without casting: a Charge, and the aura (50 per stack, ignoring defenses) at every turn's end.
+        let t0 = Date.now();
+        await endTurn();
+        await until(() => charge() === 1, "a Charge after a turn with no spell");
+        const aura = await until(() => auras(t0)[0], "the aura card");
+        const flags = aura.getFlag("barbs", "card");
+        equal(flags.damage.trueDamage, true, "the aura ignores defenses");
+        equal(sum(flags.damage.hits[0]), 50, "50 per Charge stack");
+        equal(flags.targets.length, 2, "both enemies are within 50 ft");
+        await endTurn();
+        await endTurn();
+        equal(auras(t0).length, 3, "the aura goes off at the end of every creature's turn");
+
+        // 2. Cast an attack spell: it spends every Charge for +20% each, and this turn gives no Charge.
+        target(tokens.enemy1);
+        let card = await cast(slash, "Wind Slash");
+        equal(percent(card) - slashBase, 20, "+20% from one Charge");
+        await until(() => charge() === 0, "the Charge spent");
+        await until(() => (caster.getFlag("barbs", "turnFacts") ?? []).includes("ability:tag:spell"), "the spell remembered for this turn", 3000);
+        t0 = Date.now();
+        await endTurn();
+        await sleep(600);
+        equal(charge(), 0, "no Charge after a turn with an attack spell");
+        equal(auras(t0).length, 0, "no aura card with no Charge");
+        await endTurn();
+        await endTurn();
+
+        // 3. Three quiet turns build 3 Charges; the button spends them.
+        for (let i = 0; i < 3; i++) await round();
+        equal(charge(), 3, "3 Charges after three quiet turns");
+        const sheet = caster.sheet;
+        await sheet.render({ force: true, tab: "actions" });
+        const press = async () => {
+            const button = await until(() => sheet.element?.querySelector('[data-action="useEffectAction"][data-label="Expend 3 Charge"]'), "the Expend 3 Charge button");
+            button.click();
+            await sleep(600);
+        };
+        const reminders = (after) => game.messages.contents.filter((m) => m.timestamp >= after && m.content.includes("special Major Action")).length;
+        t0 = Date.now();
+        await press();
+        await until(() => charge() === 0, "the button's 3 Charges spent");
+        equal(reminders(t0), 1, "the button's reminder");
+        await press();
+        equal(reminders(t0), 1, "no second reminder without 3 Charges");
+        await sheet.close();
+
+        // 4. A line spell gets 40% per Charge.
+        for (let i = 0; i < 2; i++) await round();
+        equal(charge(), 2, "2 Charges");
+        card = await cast(pump, "Hydro Pump");
+        assert(card.getFlag("barbs", "card").damage.rollOptions.includes("area:line"), "the line's shape is a fact");
+        equal(percent(card) - pumpBase, 80, "+40% per Charge on a line, two Charges");
+        await until(() => charge() === 0, "the Charges spent");
+
+        // 5. Leftover Charges become mana when combat ends, and the Charges go. (The turn Hydro Pump was cast in
+        // gives none, so three rounds make two.)
+        for (let i = 0; i < 3; i++) await round();
+        equal(charge(), 2, "2 Charges left");
+        const mana = caster.system.resources.mana.value;
+        await combat.delete();
+        await until(() => caster.system.resources.mana.value === mana + 40, `20 mana per Charge (had ${mana})`);
+        await until(() => charge() === 0, "the Charges gone with the combat");
+        equal(caster.getFlag("barbs", "turnFacts") ?? null, null, "no turn memory left behind");
+    } finally {
+        if (game.combats.get(combat.id)) await combat.delete();
+    }
+});
+
 /* ---------- Runner ---------- */
 
 async function runTests(filter) {
@@ -694,7 +882,8 @@ async function runTests(filter) {
         } finally {
             // Let floating damage numbers finish animating: deleting their tokens mid-animation throws in core.
             await sleep(1500);
-            await cleanup().catch(() => {});
+            // A test that asked for screenshots keeps its windows open for them (the next run cleans up first).
+            if (!window.SCREENSHOTS?.length) await cleanup().catch(() => {});
         }
     }
     return results;

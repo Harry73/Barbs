@@ -8,10 +8,12 @@
  *     attacking, `attack:` the attack's own roll options (`attack:roll:physical`, `attack:ranged`), and
  *     `origin:attacker` when the effect carrying the modifier was put there by the attacker ("from your spells").
  */
-import { RANGED_WEAPONS, SYSTEM_ID } from "../config.ts";
+import { RANGED_WEAPONS, STAT_KEYS, SYSTEM_ID } from "../config.ts";
 import type { CreatureModel } from "../data/actor/creature.ts";
+import { stackCount, stacksOf } from "../data/effect.ts";
 import type { EquipmentModel } from "../data/item/models.ts";
 import { slug } from "./predicate.ts";
+import { turnFacts } from "./turn-memory.ts";
 
 /**
  * Do two actor UUIDs mean the same creature? A character with an unlinked token exists twice: the world actor
@@ -46,10 +48,12 @@ export function actorOptions(actor: Actor.Implementation | null | undefined, pre
     for (const type of creatureTypes(actor)) out.push(`${prefix}:type:${type}`);
     for (const status of actor.statuses ?? []) out.push(`${prefix}:status:${status}`);
     let buffs = 0;
+    const stacks: Record<string, number> = {};
     for (const effect of actor.allApplicableEffects()) {
         if (!effect.active) continue;
         const name = slug(effect.name ?? "");
         if (name) out.push(`${prefix}:effect:${name}`);
+        if (name) stacks[name] = (stacks[name] ?? 0) + Math.max(1, stacksOf(effect));
         if ((effect.system as unknown as { category?: string }).category === "buff") buffs++;
         if (observerUuid && sameActor(foundry.utils.getProperty(effect, `flags.${SYSTEM_ID}.casterUuid`) as string, observerUuid)) {
             if (name) out.push(`${prefix}:mark:${name}`);
@@ -57,6 +61,10 @@ export function actorOptions(actor: Actor.Implementation | null | undefined, pre
         }
     }
     out.push(`${prefix}:buffs:${buffs}`);
+    // What it's done this turn (see turn-memory.ts): `self:this-turn:ability:tag:spell`.
+    for (const fact of turnFacts(actor)) out.push(`${prefix}:this-turn:${fact}`);
+    // Stack counts, to compare: `self:stacks:charge >= 3`.
+    for (const [name, n] of Object.entries(stacks)) out.push(`${prefix}:stacks:${name}:${n}`);
     const health = (actor.system as unknown as CreatureModel).derived?.resources?.health;
     if (health?.max) {
         const percent = Math.round((100 * health.value) / health.max);
@@ -76,7 +84,8 @@ export interface RollFacts {
     abilityName?: string | null;
     className?: string | null;
     /** An area attack (not aimed at one creature). */
-    area?: boolean;
+    /** An area attack: true, or its shape ("line", "cone", "circle"...) for `area:<shape>`. */
+    area?: boolean | string;
     /** The ammunition a ranged attack fires, if any. */
     ammo?: Item.Implementation | null;
 }
@@ -95,6 +104,7 @@ export function rollOptions(facts: RollFacts): string[] {
     if (facts.className) out.push(`ability:class:${slug(facts.className)}`);
     for (const tag of facts.tags ?? []) out.push(`ability:tag:${slug(tag)}`);
     if (facts.area) out.push("area");
+    if (typeof facts.area === "string") out.push(`area:${facts.area}`);
     // Which items made the attack, so effects on a weapon or ammo apply only to its own attacks (effectAppliesToAttack).
     for (const w of facts.weapons) out.push(`item:${w.id}`);
     if (facts.ammo) out.push(`ammo:${facts.ammo.id}`);
@@ -155,7 +165,8 @@ export function defenderOptions(
 /** Equipped armor's negative stat bonuses, by stat (see ActorData.armorPenalties). Reads source data only. */
 const ARMOR_SLOTS = new Set(["head", "body", "hands", "feet"]);
 function armorPenalties(actor: Actor.Implementation): Record<string, number> {
-    const out: Record<string, number> = {};
+    // Every stat is there (0 without armor), so a formula reading one never finds it missing.
+    const out: Record<string, number> = Object.fromEntries(STAT_KEYS.flatMap((k) => [[k, 0], [`${k}Percent`, 0]]));
     const items = actor.items as unknown as Iterable<Item.Implementation> | undefined;
     if (typeof items?.[Symbol.iterator] !== "function") return out;
     for (const item of items) {
@@ -215,22 +226,25 @@ export function actorData(actor: Actor.Implementation | null | undefined, observ
         armorPenalties: {},
     };
     if (!actor) return data;
-    const bump = (record: Record<string, number>, key: string) => (record[key] = (record[key] ?? 0) + 1);
+    const bump = (record: Record<string, number>, key: string, by = 1) => (record[key] = (record[key] ?? 0) + by);
     for (const type of creatureTypes(actor)) data.types[type] = 1;
     data.armorPenalties = armorPenalties(actor);
     for (const effect of actor.allApplicableEffects()) {
         if (!effect.active) continue;
         const category = (effect.system as unknown as { category?: string }).category;
+        // A buff is one buff however many stacks it has (Buff Limit counts effects); a condition counts per stack.
         if (category === "buff") data.buffs++;
-        if (category === "condition") data.conditions++;
+        if (category === "condition") data.conditions += stackCount(effect);
         const name = slug(effect.name ?? "");
         // A copy is one stack; an effect that counts its own (Analytical Shooter) is that many.
         if (name) data.stacks[name] = (data.stacks[name] ?? 0) + Math.max(1, Number(foundry.utils.getProperty(effect, `flags.${SYSTEM_ID}.stacks`)) || 0);
+        // A stacking effect counts once per stack (three Bleeds on one effect are 3 bleeding).
+        const count = stackCount(effect);
         const statuses = effect.statuses ?? [];
-        for (const status of statuses) bump(data.statuses, status);
+        for (const status of statuses) bump(data.statuses, status, count);
         if (observerUuid && sameActor(foundry.utils.getProperty(effect, `flags.${SYSTEM_ID}.casterUuid`) as string, observerUuid)) {
-            if (name) bump(data.marks, name);
-            for (const status of statuses) bump(data.marks, status);
+            if (name) bump(data.marks, name, count);
+            for (const status of statuses) bump(data.marks, status, count);
         }
     }
     const system = actor.system as unknown as CreatureModel | undefined;

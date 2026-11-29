@@ -124,6 +124,7 @@ export function describeTrigger(t: TriggerData): string {
         spend: `spend ${value} ${t.type || "stamina"}`,
         extend: `extend this by ${value} round(s)`,
         addStack: `add ${value || 1} stack(s)${t.type ? ` (up to ${t.type})` : ""}`,
+        removeStacks: `remove ${!value || value.toLowerCase() === "all" ? "all" : value} stack(s) of ${t.effect || "this"}`,
         endConcentration: "end the concentration",
     };
     const extra = [

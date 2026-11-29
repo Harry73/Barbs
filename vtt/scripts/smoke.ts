@@ -221,6 +221,18 @@ try {
     assert.equal(ro.sameActor("Scene.s1.Token.t1.Actor.abc", "Scene.s1.Token.t2.Actor.abc"), false, "two unlinked tokens stay distinct");
     assert.equal(ro.sameActor("Actor.abc", "Actor.xyz"), false);
 
+    // A stacking effect's numbers count once per stack: dice roll per stack, everything else is multiplied.
+    {
+        const fx = await vite.ssrLoadModule("/src/data/effect.ts");
+        assert.equal(fx.perStack("1d10", 3), "(1d10) + (1d10) + (1d10)");
+        assert.equal(fx.perStack("-5", 3), "(-5) * 3");
+        assert.equal(fx.perStack("20 * @self.buffs", 2), "(20 * @self.buffs) * 2");
+        assert.equal(fx.perStack("-5", 1), "-5", "one stack is the value itself");
+        assert.equal(fx.stackCount({ flags: { barbs: { maxStacks: 999, stacks: 4 } } }), 4);
+        assert.equal(fx.stackCount({ flags: { barbs: { maxStacks: 999 } } }), 1, "a fresh stacking effect is one stack");
+        assert.equal(fx.stackCount({ flags: { barbs: { stacks: 4 } } }), 1, "a counter (Analytical Shooter) doesn't multiply");
+    }
+
     // The effect editor's Conditions/Value autocomplete: drills down by segment, finds by substring, and offers every
     // fact the roll code actually produces (so a new fact can't go unsuggested).
     {
@@ -240,11 +252,14 @@ try {
             abilityName: "Ice Spear",
             className: "Cryomancer",
             tags: ["spell"],
-            area: true,
+            area: "line",
         });
+        assert.ok(facts.includes("area:line"), "an area's shape is a fact");
         const known = new Set(texts(conditions));
         for (const fact of facts.filter((f: string) => !/^(item|ammo):/.test(f))) assert.ok(known.has(fact), `${fact} is suggested`);
         for (const fact of facts.filter((f: string) => !/^(item|ammo):/.test(f))) assert.ok(known.has(`attack:${fact}`), `attack:${fact} is suggested`);
+        for (const fact of facts.filter((f: string) => !/^(item|ammo):/.test(f))) assert.ok(known.has(`self:this-turn:${fact}`), `self:this-turn:${fact} is suggested`);
+        assert.ok(known.has("self:stacks:battle-fervor"), "stack counts are suggested");
         const formulas = syntax.formulaSuggestions(vocab);
         assert.ok(texts(syntax.complete(formulas, "@self.he", ".")).includes("@self.health.percent"));
         assert.ok(texts(syntax.complete(formulas, "@", ".")).includes("@self."), "@ offers @self.");
