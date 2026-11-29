@@ -1003,9 +1003,21 @@ export const MARTIAL: Record<string, AbilityAutomation> = {
         ],
         cost: (ctx) => ({ resource: ctx.choices.resource === "mana" ? "mana" : "stamina", amount: ctx.choices.sovereignty ? 15 : 30 }),
         area: around(50, "allies"),
-        target: (ctx) => [
-            { category: "buff", changes: [stat(String(ctx.choices.stat) as "ac" | "evasion" | "magicResist", ctx.scale(30))] },
-        ],
+        // +30 of the chosen defense (scaled by buff effectiveness), and it cancels the negatives the bearer's armor puts
+        // on that defense: formulas over each bearer's own equipped armor, so it's right for every ally it lands on.
+        target: (ctx) => {
+            const key = String(ctx.choices.stat);
+            return [
+                {
+                    category: "buff",
+                    changes: [
+                        { key: `system.stats.${key}.bonus`, value: `${ctx.scale(30)} + @self.armorPenalties.${key}` },
+                        { key: `system.stats.${key}.multiplier`, value: `@self.armorPenalties.${key}Percent` },
+                    ],
+                    description: `<p>+${ctx.scale(30)}${key === "ac" ? "" : "%"} ${key === "ac" ? "AC" : key === "evasion" ? "Evasion" : "MR"}, and armor's penalties to it are ignored.</p>`,
+                },
+            ];
+        },
         notes: ["Out of combat it instead detects whether a statement you doubt is true."],
     },
     "Vastwood Knight/Swordpoint Diplomacy": {

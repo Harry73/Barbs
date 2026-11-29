@@ -152,6 +152,34 @@ export function defenderOptions(
     return new Set(out);
 }
 
+/** Equipped armor's negative stat bonuses, by stat (see ActorData.armorPenalties). Reads source data only. */
+const ARMOR_SLOTS = new Set(["head", "body", "hands", "feet"]);
+function armorPenalties(actor: Actor.Implementation): Record<string, number> {
+    const out: Record<string, number> = {};
+    const items = actor.items as unknown as Iterable<Item.Implementation> | undefined;
+    if (typeof items?.[Symbol.iterator] !== "function") return out;
+    for (const item of items) {
+        if (item.type !== "equipment") continue;
+        const e = item.system as unknown as EquipmentModel;
+        if (!e.equipped || !(ARMOR_SLOTS.has(e.slot) || e.weapon?.category === "shield")) continue;
+        for (const effect of item.effects) {
+            const source = effect._source as unknown as { system?: { modifiers?: { type: string; key?: string; value: string }[]; changes?: { key: string; type?: string; value: string }[] } };
+            const rows = [
+                ...(source.system?.modifiers ?? []).filter((m) => m.type === "stat").map((m) => ({ key: m.key ?? "", value: m.value })),
+                ...(source.system?.changes ?? []).filter((c) => (c.type ?? "add") === "add").map((c) => ({ key: c.key, value: c.value })),
+            ];
+            for (const { key, value } of rows) {
+                const match = /^system\.stats\.(\w+)\.(bonus|multiplier)$/.exec(key);
+                const n = Number(value);
+                if (!match || !Number.isFinite(n) || n >= 0) continue;
+                const k = match[2] === "bonus" ? match[1] : `${match[1]}Percent`;
+                out[k] = (out[k] ?? 0) - n;
+            }
+        }
+    }
+    return out;
+}
+
 /** A creature's numbers for formulas (`@self`, `@target`, `@attacker`); see formula.ts. */
 export interface ActorData {
     buffs: number;
@@ -162,6 +190,12 @@ export interface ActorData {
     stacks: Record<string, number>;
     marks: Record<string, number>;
     types: Record<string, number>;
+    /**
+     * How much the creature's armor (head, body, hands, feet, and shields) takes off each stat, as positive numbers:
+     * `armorPenalties.ac` for flat penalties ("-10 AC"), `armorPenalties.acPercent` for "AC reduced by 10%".
+     * Natural Precognition cancels them.
+     */
+    armorPenalties: Record<string, number>;
 }
 
 /**
@@ -178,10 +212,12 @@ export function actorData(actor: Actor.Implementation | null | undefined, observ
         stacks: {},
         marks: {},
         types: {},
+        armorPenalties: {},
     };
     if (!actor) return data;
     const bump = (record: Record<string, number>, key: string) => (record[key] = (record[key] ?? 0) + 1);
     for (const type of creatureTypes(actor)) data.types[type] = 1;
+    data.armorPenalties = armorPenalties(actor);
     for (const effect of actor.allApplicableEffects()) {
         if (!effect.active) continue;
         const category = (effect.system as unknown as { category?: string }).category;

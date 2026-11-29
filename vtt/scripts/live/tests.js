@@ -578,6 +578,24 @@ test("Apply posts one message per target for damage and conditions, with one und
     }
 });
 
+test("Natural Precognition: +30 and the armor's penalties to it cancelled", async ({ caster }) => {
+    await caster.update({ "system.overrides.ac": 50 });
+    await equip(caster, "Heavy Plate", "body", {}, [
+        { type: "stat", key: "system.stats.ac.bonus", value: "-10" },
+        { type: "stat", key: "system.stats.ac.multiplier", value: "-20" },
+    ]);
+    equal(caster.system.derived.stats.ac.value, 32, "AC in the armor: (50 - 10) × 0.8");
+    const item = await learn(caster, "Vastwood Knight", "Natural Precognition");
+    // Allies within 50 ft: the caster's included. The area is a circle around the caster, so no aiming needed.
+    const t0 = Date.now();
+    await withChoices({ stat: "ac", resource: "stamina" }, () => caster.useAbility(item));
+    const card = await latestCard("Natural Precognition", t0);
+    target(canvas.tokens.placeables.find((t) => t.actor?.id === caster.id));
+    await click(card, "applyAll");
+    await until(() => caster.effects.some((e) => e.name === "Natural Precognition"), "the buff");
+    equal(caster.system.derived.stats.ac.value, 80, "AC with the buff: 50 + 30, the armor's -10 and -20% ignored");
+});
+
 /* ---------- Runner ---------- */
 
 async function runTests(filter) {
