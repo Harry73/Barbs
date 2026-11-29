@@ -964,9 +964,17 @@ async function contextMenu(message, label) {
 }
 
 test("Vastwood Sovereignty: a Major Action for an hour, bigger dice, skill modifiers, and rerolls", async ({ caster, enemy1, tokens }) => {
-    await learn(caster, "Vastwood Knight", "Natural Precognition");
+    const precognition = await learn(caster, "Vastwood Knight", "Natural Precognition");
     await until(() => caster.items.some((i) => i.type === "passive" && i.name === "Vastwood Sovereignty"), "the class passive");
     equal(caster.items.filter((i) => i.type === "passive").length, 1, "one passive, not two");
+    const stamina = () => caster.system.resources.stamina.value;
+    const costOf = async () => {
+        const before = stamina();
+        await withChoices({ stat: "ac", resource: "stamina" }, () => caster.useAbility(precognition));
+        await until(() => stamina() < before, "the cost paid");
+        return before - stamina();
+    };
+    equal(await costOf(), 30, "Natural Precognition costs 30 without Sovereignty");
     const sheet = caster.sheet;
     await sheet.render({ force: true, tab: "actions" });
     const press = async () => {
@@ -979,6 +987,7 @@ test("Vastwood Sovereignty: a Major Action for an hour, bigger dice, skill modif
     equal(`${sovereign()[0]._source.duration.value} ${sovereign()[0]._source.duration.units}`, "1 hours", "for an hour");
     await press();
     equal(sovereign().length, 1, "only once per rest");
+    equal(await costOf(), 15, "and half with it on, without being asked");
     await sheet.close();
 
     // Skill checks: the modifier (STR 4 here) is 50% bigger.

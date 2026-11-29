@@ -183,7 +183,7 @@ are listed on the Abilities tab, and their controls are on the Actions tab, with
 Action, once per short rest) puts a "Vastwood Sovereignty" effect on the knight for an hour; the forest/court part,
 where it's simply on, is left to the table. While it's on, abilities' damage dice are one size bigger (the monk dice
 ladder, up to d20), skill check modifiers count as 0 if negative and 50% more if positive, and the Vastwood Knight
-abilities' "half cost" choices default to ticked. Rerolls: right-click your attack card or skill check in chat and
+abilities that "cost half stamina/mana when Vastwood Sovereignty is active" do, without asking. Rerolls: right-click your attack card or skill check in chat and
 pick **Reroll dice**. It lists the roll's dice; each one you tick is rolled again and the higher result kept, once per
 die. A card is drawn again with the new damage (cards keep what they were drawn from in `flags.barbs.render` for
 this), so Apply uses it; a skill check gets its new total and success or failure. Only damage and healing dice and a

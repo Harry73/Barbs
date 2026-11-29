@@ -1,17 +1,34 @@
 /** Vastwood Knight abilities. See ../catalog.ts for conventions. */
-import { around, count, pick, strike, yesNo } from "../helpers.ts";
+import { hasSovereignty } from "../../passives/sovereignty.ts";
+import type { UseContext } from "../context.ts";
+import { around, count, pick, strike } from "../helpers.ts";
 import type { AbilityAutomation } from "../types.ts";
 
-const SOVEREIGNTY = { ...yesNo("sovereignty", "Vastwood Sovereignty active (half cost)"), whileEffect: "Vastwood Sovereignty" };
+const PAY_WITH = pick("resource", "Pay with", { stamina: "Stamina", mana: "Mana" });
+
+/** "This ability costs half stamina/mana when Vastwood Sovereignty is active": whichever you pay with, halved while it's on. */
+const sovereignCost = (amount: number) => (ctx: UseContext) => ({
+    resource: (ctx.choices.resource === "mana" ? "mana" : "stamina") as "mana" | "stamina",
+    amount: hasSovereignty(ctx.actor) ? Math.round(amount / 2) : amount,
+});
 
 export const AUTOMATION: Record<string, AbilityAutomation> = {
-    "Vastwood Knight/Natural Precognition": {
-        choices: [
-            pick("stat", "Defense", { ac: "AC (+30)", evasion: "Evasion (+30%)", magicResist: "MR (+30%)" }),
-            pick("resource", "Pay with", { stamina: "Stamina", mana: "Mana" }),
-            SOVEREIGNTY,
+    "Vastwood Knight/Blessing of the Vastwoods": {
+        choices: [PAY_WITH],
+        cost: sovereignCost(35),
+        area: around(50, "allies"),
+        target: [
+            {
+                category: "buff",
+                description:
+                    "<p>Gains shielding equal to 10% of maximum health when rolling initiative. Can't be surprised. Can block magic that scries them, and learns the caster's magical signature.</p>",
+            },
         ],
-        cost: (ctx) => ({ resource: ctx.choices.resource === "mana" ? "mana" : "stamina", amount: ctx.choices.sovereignty ? 15 : 30 }),
+        notes: ["The shielding when initiative is rolled isn't automated: grant it when combat starts."],
+    },
+    "Vastwood Knight/Natural Precognition": {
+        choices: [pick("stat", "Defense", { ac: "AC (+30)", evasion: "Evasion (+30%)", magicResist: "MR (+30%)" }), PAY_WITH],
+        cost: sovereignCost(30),
         area: around(50, "allies"),
         // +30 of the chosen defense (scaled by buff effectiveness), and it cancels the negatives the bearer's armor puts
         // on that defense: formulas over each bearer's own equipped armor, so it's right for every ally it lands on.
@@ -31,8 +48,8 @@ export const AUTOMATION: Record<string, AbilityAutomation> = {
         notes: ["Out of combat it instead detects whether a statement you doubt is true."],
     },
     "Vastwood Knight/Swordpoint Diplomacy": {
-        choices: [pick("resource", "Pay with", { stamina: "Stamina", mana: "Mana" }), SOVEREIGNTY],
-        cost: (ctx) => ({ resource: ctx.choices.resource === "mana" ? "mana" : "stamina", amount: ctx.choices.sovereignty ? 15 : 30 }),
+        choices: [PAY_WITH],
+        cost: sovereignCost(30),
         attack: strike("6d10"),
         notes: ["The target is marked for the encounter and chooses: attacks against it get +20% damage, or +10% crit chance (stacks)."],
     },
@@ -44,15 +61,8 @@ export const AUTOMATION: Record<string, AbilityAutomation> = {
         notes: ["Each target is also cleansed of a condition of their choice."],
     },
     "Vastwood Knight/Keen Eyed Inquisition": {
-        choices: [
-            pick("resource", "Pay with", { stamina: "Stamina", mana: "Mana" }),
-            SOVEREIGNTY,
-            count("repeats", "Attacks so far while concentrating (free, +5% crit each)"),
-        ],
-        cost: (ctx) =>
-            Number(ctx.choices.repeats) > 0
-                ? null
-                : { resource: ctx.choices.resource === "mana" ? "mana" : "stamina", amount: ctx.choices.sovereignty ? 20 : 40 },
+        choices: [PAY_WITH, count("repeats", "Attacks so far while concentrating (free, +5% crit each)")],
+        cost: (ctx) => (Number(ctx.choices.repeats) > 0 ? null : sovereignCost(40)(ctx)),
         attack: (ctx) => strike("8d10", { critChance: 5 * Number(ctx.choices.repeats) }),
     },
     "Vastwood Knight/Wallflower Espionage": {
