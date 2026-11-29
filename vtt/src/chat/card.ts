@@ -35,7 +35,7 @@ import { parsePredicate, testPredicate } from "../rules/predicate.ts";
 import { actorData, actorOptions } from "../rules/roll-options.ts";
 import { evaluateNumber } from "../rules/formula.ts";
 import { incomingTotal, type AttackContext } from "../effects/incoming.ts";
-import { requestOnActor, requestUndo } from "../socket.ts";
+import { requestOnActor, requestUndo, type Requests } from "../socket.ts";
 import { hideUndoIfNotAllowed, UNDO_BUTTON, type UndoRecord } from "./undo.ts";
 import { esc } from "./html.ts";
 import { describeEvasion, type EvasionRoll } from "./evasion.ts";
@@ -469,11 +469,18 @@ function targetMeets(flags: CardFlags, target: Target, conditions: string | unde
 }
 
 /** Apply the card's damage to one target. Returns false if the target dodged every hit. */
+/**
+ * Work out one target's damage from the card: distance tiers, target-dependent bonuses, the Evasion roll. The damage
+ * requests go into `out` (applyAll sends them with the target's conditions as one hit), and the on-hit triggers come
+ * back as `afterHit`, to run once the hit has landed. `landed` is false when the target dodged every hit.
+ */
 async function damageTarget(
     flags: CardFlags,
     target: Target,
     { redirected = false, skipEvasion = false }: { redirected?: boolean; skipEvasion?: boolean },
-): Promise<boolean> {
+    out: Requests["damage"][],
+): Promise<{ landed: boolean; afterHit: () => Promise<void> }> {
+    const nothing = { landed: false, afterHit: async () => {} };
     const damage = flags.damage!;
     const perTarget = scaleFor(flags, target.tokenUuid);
     let hits = damage.hits;
@@ -483,7 +490,7 @@ async function damageTarget(
         const tier = tierFor(flags, target);
         if (tier < 0) {
             ui.notifications?.info(`${target.actor.name} is outside every distance tier; no damage.`);
-            return false;
+            return nothing;
         }
         hits = damage.tiers[tier].hits;
         bonus = damage.tiers[tier].bonus;
@@ -550,7 +557,7 @@ async function damageTarget(
     const attacker = (await fromUuid(flags.actorUuid)) as Actor.Implementation | null;
     await fireTriggers(target.actor, "attacked", { other: attacker, attack: attackContext(flags), sourceName: flags.sourceName });
     const evasion = await rollEvasion(flags, target, hits.length, skipEvasion);
-    if (evasion.dodged.every(Boolean)) return false;
+    if (evasion.dodged.every(Boolean)) return nothing;
     hits = hits.map((hit, i) => (evasion.dodged[i] ? {} : hit));
     // Lethality that only applies to some targets (Banishing Bolt against demons), rolled per landed hit.
     const notes: string[] = [];
@@ -564,7 +571,7 @@ async function damageTarget(
     const redirectList = redirected ? [1] : segmentsFor(flags, target.tokenUuid) ?? [0];
     for (const redirects of redirectList) {
         const alter = flags.alterCourse ? 1 + 0.5 * redirects : 1;
-        await requestOnActor(target.actor, "damage", {
+        out.push({
             hits: applySwap(hits, flags, redirects),
             penetration,
             sourceName: redirects ? `${flags.sourceName} (redirect ${redirects}${flags.alterCourse ? `, +${50 * redirects}%` : ""})` : flags.sourceName,
@@ -579,14 +586,17 @@ async function damageTarget(
             attackContext: attackContext(flags),
         });
     }
-    // Each landed hit: the attacker's on-hit reactions (Battle Fervor), then the defender's "when hit" ones.
+    // Each landed hit: the attacker's on-hit reactions (Battle Fervor), then the defender's "when hit" ones, once the
+    // damage is in.
     const landed = hits.filter((hit, i) => !evasion.dodged[i] && Object.values(hit).some((v) => (v ?? 0) > 0));
-    for (const hit of landed) {
-        const dealt = Object.values(hit).reduce((a, b) => a + (b ?? 0), 0);
-        await fireTriggers(attacker, "hit", { other: target.actor, options: domain, data: { hit: { damage: dealt } }, sourceName: flags.sourceName });
-        await fireTriggers(target.actor, "hitBy", { other: attacker, attack: attackContext(flags), data: { hit: { damage: dealt } }, sourceName: flags.sourceName });
-    }
-    return true;
+    const afterHit = async () => {
+        for (const hit of landed) {
+            const dealt = Object.values(hit).reduce((a, b) => a + (b ?? 0), 0);
+            await fireTriggers(attacker, "hit", { other: target.actor, options: domain, data: { hit: { damage: dealt } }, sourceName: flags.sourceName });
+            await fireTriggers(target.actor, "hitBy", { other: attacker, attack: attackContext(flags), data: { hit: { damage: dealt } }, sourceName: flags.sourceName });
+        }
+    };
+    return { landed: true, afterHit };
 }
 
 /** The card's per-target effects (its "Apply <condition>" buttons), resolved against the cast's context. */
@@ -610,35 +620,35 @@ function onSide(flags: CardFlags, target: Target, side: "allies" | "enemies"): b
 }
 
 /** Apply one of the card's effects to a target, rolling Condition Resist for conditions unless skipped. */
-async function applyTargetEffect(flags: CardFlags, target: Target, spec: EffectSpec, ctx: UseContext, skipResist: boolean, redirected = false): Promise<void> {
+type EffectRequest = Requests["effect"];
+
+/** One of the card's effects for a target, as a request (null when it doesn't apply to them: range, side, a chance). */
+function targetEffectRequest(flags: CardFlags, target: Target, spec: EffectSpec, ctx: UseContext, skipResist: boolean, redirected = false): EffectRequest | null {
     const source = flags.effectSource!;
     const { actor } = target;
     // Distance-limited effects only land on targets in range of them (Glacial Crash: Frozen within 5 ft).
-    if (spec.affects && !onSide(flags, target, spec.affects)) return;
+    if (spec.affects && !onSide(flags, target, spec.affects)) return null;
     if (spec.within !== undefined || spec.beyond !== undefined) {
         const distance = distanceFromCaster(flags, target);
         if (distance === null) {
             ui.notifications?.warn(`Can't measure the distance to ${actor.name}; skipping ${spec.name ?? "the effect"}.`);
-            return;
+            return null;
         }
-        if (spec.within !== undefined && distance > spec.within + 0.01) return;
-        if (spec.beyond !== undefined && distance <= spec.beyond + 0.01) return;
+        if (spec.within !== undefined && distance > spec.within + 0.01) return null;
+        if (spec.beyond !== undefined && distance <= spec.beyond + 0.01) return null;
     }
     const redirects = redirected ? 1 : (flags.redirects ?? Math.min(...(segmentsFor(flags, target.tokenUuid) ?? [0])));
     const resolved = spec.resolve ? spec.resolve(actor, spec, ctx, { redirects }) : spec;
-    if (!resolved) return;
+    if (!resolved) return null;
     const data = buildEffectData(resolved, source);
     // Shift-click skips the Condition Resist roll, for when the GM rules it can't be resisted.
     const resistible = !skipResist && (resolved.resistible ?? resolved.category === "condition");
-    await requestOnActor(actor, "effect", {
-        data,
-        options: { resistible, sourceName: flags.sourceName, resistPenalty: flags.crReduction, attackContext: attackContext(flags) },
-    });
+    return { data, options: { resistible, sourceName: flags.sourceName, resistPenalty: flags.crReduction, attackContext: attackContext(flags) } };
 }
 
 /** Apply an on-hit status from the attacker's buffs or gear (Accursed Blade's Curse, Serrated Arrow's Bleed). */
-async function applyOnHitStatus(flags: CardFlags, target: Target, onHit: OnHitStatus, skipResist: boolean): Promise<void> {
-    if (!targetMeets(flags, target, onHit.conditions)) return;
+function onHitStatusRequest(flags: CardFlags, target: Target, onHit: OnHitStatus, skipResist: boolean): EffectRequest | null {
+    if (!targetMeets(flags, target, onHit.conditions)) return null;
     const spec = (onHit.effect as EffectSpec | undefined) ?? statusSpec(onHit.id);
     const data = buildEffectData(spec, {
         className: "",
@@ -647,7 +657,7 @@ async function applyOnHitStatus(flags: CardFlags, target: Target, onHit: OnHitSt
         duration: "Endless",
         casterUuid: flags.actorUuid,
     });
-    await requestOnActor(target.actor, "effect", {
+    return {
         data,
         options: {
             resistible: !skipResist,
@@ -655,7 +665,7 @@ async function applyOnHitStatus(flags: CardFlags, target: Target, onHit: OnHitSt
             resistPenalty: flags.crReduction,
             attackContext: attackContext(flags),
         },
-    });
+    };
 }
 
 /**
@@ -666,19 +676,32 @@ async function applyOnHitStatus(flags: CardFlags, target: Target, onHit: OnHitSt
 async function applyAll(flags: CardFlags, targets: Target[], { redirected = false, skipRolls = false }: { redirected?: boolean; skipRolls?: boolean }): Promise<void> {
     const effects = await targetEffectSpecs(flags);
     for (const target of targets) {
-        const landed = flags.damage ? await damageTarget(flags, target, { redirected, skipEvasion: skipRolls }) : true;
+        const damages: Requests["damage"][] = [];
+        let landed = true;
+        let afterHit = async () => {};
+        if (flags.damage) ({ landed, afterHit } = await damageTarget(flags, target, { redirected, skipEvasion: skipRolls }, damages));
         if (!landed && flags.chain) break;
         // TODO: double-check with the rulebook author whether conditions still apply when the attack is evaded. Here a
         // target that dodges every hit gets none of the card's conditions; if they do apply, Condition Resist would be
         // the only defense against them, which is the argument for it.
         if (!landed) continue;
-        if (effects) for (const spec of effects.specs) await applyTargetEffect(flags, target, spec, effects.ctx, skipRolls, redirected);
+        const requests: EffectRequest[] = [];
+        if (effects) for (const spec of effects.specs) {
+            const r = targetEffectRequest(flags, target, spec, effects.ctx, skipRolls, redirected);
+            if (r) requests.push(r);
+        }
         for (const data of flags.extraEffects ?? []) {
             // Effects from passives (a bomb's condition), built when the card was made.
             const resistible = !skipRolls && foundry.utils.getProperty(data, "system.category") === "condition";
-            await requestOnActor(target.actor, "effect", { data, options: { resistible, sourceName: flags.sourceName, attackContext: attackContext(flags) } });
+            requests.push({ data, options: { resistible, sourceName: flags.sourceName, attackContext: attackContext(flags) } });
         }
-        for (const onHit of flags.statuses ?? []) await applyOnHitStatus(flags, target, onHit, skipRolls);
+        for (const onHit of flags.statuses ?? []) {
+            const r = onHitStatusRequest(flags, target, onHit, skipRolls);
+            if (r) requests.push(r);
+        }
+        // The damage and the conditions as one hit: one message for this target, one undo.
+        if (damages.length || requests.length) await requestOnActor(target.actor, "hit", { damages, effects: requests, sourceName: flags.sourceName });
+        await afterHit();
     }
 }
 

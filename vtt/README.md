@@ -135,9 +135,12 @@ rolled per hit when the attack is made and called out on the card, and Lifesteal
 damage that actually lands, after defenses. Conditions work the same way: applying one rolls the target's Condition
 Resist (lowered by the attack's "reduce CR", raised by CR against that condition) and skips it if they resist.
 
-The Evasion roll is shown where it matters: when the target dodges every hit, a "dodges" message with the roll; when a
-hit lands, a small dodge icon on its damage message, with the roll on hover (dimmed if every hit landed, outlined if
-some were dodged).
+The defense rolls are shown where they matter. Apply posts **one message per target**: the damage it took, with a small
+dodge icon for its Evasion roll (on hover; dimmed if every hit landed, outlined if some were dodged), and a Conditions
+row with a chip per condition, struck through if it was resisted, its Condition Resist roll on hover. One Undo takes
+back the lot. A target that dodges every hit gets a "dodges" card with the roll instead, and no conditions. A
+condition applied on its own (a trigger's, a zone's, a button's) says "is affected by" with a Condition Resist icon, or
+gets a "resists" card with the roll.
 
 **Cards** show each hit's total up front, with its damage types as colored icons and numbers (⚔ physical, 🔥 fire, …);
 click a hit for each type's dice and math. Types stay separate underneath, since defenses apply per type. The roll's

@@ -52,6 +52,28 @@ export function isEmptyUndo(undo: UndoRecord): boolean {
     );
 }
 
+/** Two undo records for the same actor as one (a hit's damage and its conditions, undone together). */
+export function mergeUndo(a: UndoRecord, b: UndoRecord): UndoRecord {
+    const resourceDeltas: UndoRecord["resourceDeltas"] = { ...(a.resourceDeltas ?? {}) };
+    for (const [k, v] of Object.entries(b.resourceDeltas ?? {}) as [keyof NonNullable<UndoRecord["resourceDeltas"]>, number][]) {
+        resourceDeltas[k] = (resourceDeltas[k] ?? 0) + v;
+    }
+    const both = <T>(x?: T[], y?: T[]) => [...(x ?? []), ...(y ?? [])];
+    return {
+        actorUuid: a.actorUuid || b.actorUuid,
+        resourceDeltas,
+        downedDelta: (a.downedDelta ?? 0) + (b.downedDelta ?? 0),
+        shieldingDelta: (a.shieldingDelta ?? 0) + (b.shieldingDelta ?? 0),
+        passiveDeltas: both(a.passiveDeltas, b.passiveDeltas),
+        statusesAdded: both(a.statusesAdded, b.statusesAdded),
+        statusesRemoved: both(a.statusesRemoved, b.statusesRemoved),
+        createdEffects: both(a.createdEffects, b.createdEffects),
+        removedEffects: both(a.removedEffects, b.removedEffects),
+        summonIds: both(a.summonIds, b.summonIds),
+        quantityDeltas: both(a.quantityDeltas, b.quantityDeltas),
+    };
+}
+
 export function snapshotEffect(effect: ActiveEffect.Implementation): RemovedEffect {
     return { parentUuid: effect.parent?.uuid ?? "", data: effect.toObject() };
 }

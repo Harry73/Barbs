@@ -7,13 +7,13 @@
 import { STATUSES, SYSTEM_ID } from "../config.ts";
 import type { CreatureModel } from "../data/actor/creature.ts";
 import type { BarbsEffectModel } from "../data/effect.ts";
-import { isEmptyUndo, snapshotEffect, UNDO_ROW, type RemovedEffect, type UndoRecord } from "../chat/undo.ts";
+import { isEmptyUndo, mergeUndo, snapshotEffect, UNDO_ROW, type RemovedEffect, type UndoRecord } from "../chat/undo.ts";
 import { applyHealthChange, reduceDamage, type DamageKey } from "../rules/damage-math.ts";
 import { incomingTotal, type AttackContext } from "./incoming.ts";
 import { concentrationMarkers } from "../concentration.ts";
 import { esc } from "../chat/html.ts";
 import { chanceCameUp, chanceThreshold } from "../rules/damage-math.ts";
-import { describeEvasion, type EvasionRoll } from "../chat/evasion.ts";
+import { describeEvasion, describeResist, type EvasionRoll, type ResistRoll } from "../chat/evasion.ts";
 
 /* -------------------------------------------- */
 /*  Durations                                   */
@@ -110,33 +110,57 @@ export interface AppliedEffect {
 export async function applyEffectToActor(
     target: Actor.Implementation,
     data: Record<string, unknown>,
-    { resistible = false, sourceName, announce = true, resistPenalty = 0, attackContext }: ApplyEffectOptions = {},
+    options: ApplyEffectOptions = {},
 ): Promise<AppliedEffect | null> {
+    const outcome = await applyEffect(target, data, options);
+    if (options.announce !== false) await announceEffect(target, outcome, options.sourceName);
+    return outcome.effect ? { effect: outcome.effect, replaced: outcome.replaced } : null;
+}
+
+/** What applying an effect did, for whoever's writing the message (one effect's, or a whole hit's). */
+export interface EffectOutcome {
+    name: string;
+    isBuff: boolean;
+    result: "applied" | "resisted" | "immune" | "cleansed" | "nothing to cleanse";
+    effect?: ActiveEffect.Implementation;
+    /** Effects it replaced or cleansed, for undo. */
+    replaced: RemovedEffect[];
+    cleansedNames?: string[];
+    resist?: ResistRoll;
+    dice?: Roll;
+    undo: UndoRecord;
+}
+
+/**
+ * Give an actor an effect, without posting anything: rolls Condition Resist if asked (the roll and its dice come
+ * back on the outcome), checks immunities, cleanses, and replaces matching effects. See applyEffectToActor.
+ */
+export async function applyEffect(
+    target: Actor.Implementation,
+    data: Record<string, unknown>,
+    { resistible = false, resistPenalty = 0, attackContext }: ApplyEffectOptions = {},
+): Promise<EffectOutcome> {
     const creature = target.system as unknown as CreatureModel;
     const name = String(data.name);
-    const speaker = ChatMessage.getSpeaker({ actor: target as Actor.Stored });
+    const isBuff = (data.system as { category?: string } | undefined)?.category === "buff";
+    const base = { name, isBuff, replaced: [] as RemovedEffect[], undo: { actorUuid: target.uuid ?? "" } as UndoRecord };
 
     // Condition immunities (Dragonblood) stop a condition outright, before any resist roll.
     const immuneTo = ((data.statuses as string[] | undefined) ?? []).filter((id) => creature.derived.conditionImmunity?.[id]);
-    if (immuneTo.length && (data.system as { category?: string } | undefined)?.category === "condition") {
-        if (announce) ui.notifications?.info(`${target.name} is immune to ${name}.`);
-        return null;
-    }
+    if (immuneTo.length && (data.system as { category?: string } | undefined)?.category === "condition") return { ...base, result: "immune" };
 
+    let resist: ResistRoll | undefined;
+    let dice: Roll | undefined;
     if (resistible) {
         // Gear can add CR against specific conditions (the Roll20 sheet's per-condition resistances).
         const specific = Math.max(0, ...((data.statuses as string[] | undefined) ?? []).map((id) => creature.derived.conditionResistBonus?.[id] ?? 0));
         const attacker = attackContext ? ((await fromUuid(attackContext.attackerUuid)) as Actor.Implementation | null) : null;
         const incomingCR = attackContext ? incomingTotal(target, "incomingCR", attacker, attackContext).total : 0;
-        const resist = Math.max(0, creature.derived.stats.conditionResist.value + specific + incomingCR - resistPenalty);
-        const roll = await new Roll("1d100").evaluate();
+        const chance = Math.max(0, creature.derived.stats.conditionResist.value + specific + incomingCR - resistPenalty);
+        dice = (await new Roll("1d100").evaluate()) as unknown as Roll;
         // Rolled high, like every percent chance: 30% CR resists on 71+.
-        const resisted = chanceCameUp(roll.total ?? 0, resist);
-        await roll.toMessage({
-            speaker,
-            flavor: `Condition Resist vs ${esc(name)} (${resist}%, needs ${chanceThreshold(resist)}+${resistPenalty ? `; ${resistPenalty}% lowered by the attack` : ""}): ${resisted ? "<strong>resisted</strong>" : "failed"}`,
-        });
-        if (resisted) return null;
+        resist = { chance, threshold: chanceThreshold(chance), penalty: resistPenalty, roll: dice.total ?? 0, resisted: chanceCameUp(dice.total ?? 0, chance) };
+        if (resist.resisted) return { ...base, result: "resisted", resist, dice };
     }
 
     // Cleansing comes first, so "their Frozen ends and they are Slowed" works in one effect.
@@ -145,17 +169,13 @@ export async function applyEffectToActor(
     const cleansedSnapshots = cleansed.map((e) => snapshotEffect(e as ActiveEffect.Implementation));
     if (cleansed.length) await target.deleteEmbeddedDocuments("ActiveEffect", cleansed.map((e) => e.id!));
     if (foundry.utils.getProperty(data, `flags.${SYSTEM_ID}.cleanseOnly`)) {
-        if (announce && cleansed.length) {
-            const undo: UndoRecord = { actorUuid: target.uuid ?? "", removedEffects: cleansedSnapshots };
-            await ChatMessage.create({
-                speaker,
-                content: `<div class="barbs-chat-card"><p>${esc(target.name)} is cleansed of ${cleansed.map((e) => esc(e.name)).join(", ")}.</p>${UNDO_ROW}</div>`,
-                flags: { [SYSTEM_ID]: { undo } },
-            } as never);
-        } else if (announce) {
-            ui.notifications?.info(`${target.name} has nothing to cleanse.`);
-        }
-        return null;
+        return {
+            ...base,
+            result: cleansed.length ? "cleansed" : "nothing to cleanse",
+            replaced: cleansedSnapshots,
+            cleansedNames: cleansed.map((e) => e.name),
+            undo: { ...base.undo, removedEffects: cleansedSnapshots },
+        };
     }
 
     // Turn-relative durations are resolved now, against the live combat.
@@ -182,7 +202,6 @@ export async function applyEffectToActor(
     const replacedSnapshots = replaced.map((e) => snapshotEffect(e as ActiveEffect.Implementation));
     if (replaced.length) await target.deleteEmbeddedDocuments("ActiveEffect", replaced.map((e) => e.id!));
 
-    const isBuff = (data.system as { category?: string } | undefined)?.category === "buff";
     if (isBuff) {
         const buffs = target.effects.filter((e) => (e.system as unknown as BarbsEffectModel).category === "buff").length;
         const limit = creature.derived.stats.buffLimit.value;
@@ -193,18 +212,51 @@ export async function applyEffectToActor(
 
     const [effect] = (await target.createEmbeddedDocuments("ActiveEffect", [data as never])) as ActiveEffect.Implementation[];
     await eerieMists(target, data);
-    const result = { effect, replaced: [...cleansedSnapshots, ...replacedSnapshots] };
-    if (!announce) return result;
+    const removed = [...cleansedSnapshots, ...replacedSnapshots];
+    return { ...base, result: "applied", effect, replaced: removed, resist, dice, undo: { ...base.undo, createdEffects: [effect.uuid ?? ""], removedEffects: removed } };
+}
 
-    const undo: UndoRecord = { actorUuid: target.uuid ?? "", createdEffects: [effect.uuid ?? ""], removedEffects: result.replaced };
+/** The message for one effect applied on its own (a zone's, a trigger's, a self-buff from an item). */
+async function announceEffect(target: Actor.Implementation, o: EffectOutcome, sourceName?: string): Promise<void> {
+    const speaker = ChatMessage.getSpeaker({ actor: target as Actor.Stored });
+    const from = sourceName ? ` from ${esc(sourceName)}` : "";
+    if (o.result === "immune") return void ui.notifications?.info(`${target.name} is immune to ${o.name}.`);
+    if (o.result === "nothing to cleanse") return void ui.notifications?.info(`${target.name} has nothing to cleanse.`);
+    if (o.result === "cleansed") {
+        await ChatMessage.create({
+            speaker,
+            content: `<div class="barbs-chat-card"><p>${esc(target.name)} is cleansed of ${(o.cleansedNames ?? []).map(esc).join(", ")}.</p>${UNDO_ROW}</div>`,
+            flags: { [SYSTEM_ID]: { undo: o.undo } },
+        } as never);
+        return;
+    }
+    if (o.result === "resisted") {
+        // Like a dodge: a small card of its own, with the roll and its dice.
+        await ChatMessage.create({
+            speaker,
+            content:
+                `<div class="barbs-chat-card resisted-card"><p><i class="fa-solid fa-shield-heart"></i> <strong>${esc(target.name)} resists</strong> ${esc(o.name)}${from}.</p>` +
+                `<p class="card-note">${esc(describeResist(o.resist!, o.name))}</p></div>`,
+            rolls: o.dice ? [o.dice] : [],
+        } as never);
+        return;
+    }
     await ChatMessage.create({
         speaker,
         content:
-            `<div class="barbs-chat-card"><p>${esc(target.name)} ${isBuff ? "gains" : "is affected by"} ` +
-            `<strong>${esc(name)}</strong>${sourceName ? ` from ${esc(sourceName)}` : ""}.</p>${UNDO_ROW}</div>`,
-        flags: { [SYSTEM_ID]: { undo } },
+            `<div class="barbs-chat-card"><p>${esc(target.name)} ${o.isBuff ? "gains" : "is affected by"} <strong>${esc(o.name)}</strong>${from}.</p>` +
+            resistIcon(o) +
+            UNDO_ROW +
+            `</div>`,
+        rolls: o.dice ? [o.dice] : [],
+        flags: { [SYSTEM_ID]: { undo: o.undo } },
     } as never);
-    return result;
+}
+
+/** A condition's Condition Resist roll as a small icon, dimmed (it failed, the condition landed), roll on hover. */
+function resistIcon(o: EffectOutcome): string {
+    if (!o.resist) return "";
+    return `<div class="roll-properties"><span class="roll-property muted" data-tooltip="${esc(describeResist(o.resist, o.name))}"><i class="fa-solid fa-shield-heart"></i></span></div>`;
 }
 
 /* -------------------------------------------- */
@@ -298,10 +350,11 @@ function evasionIcon(evasion: EvasionRoll | undefined): string {
     return `<div class="roll-properties"><span class="roll-property ${tone}" data-tooltip="${esc(describeEvasion(evasion))}"><i class="fa-solid fa-person-running"></i></span></div>`;
 }
 
-async function postHealthMessage(target: Actor.Implementation, html: string, undo: UndoRecord): Promise<void> {
+async function postHealthMessage(target: Actor.Implementation, html: string, undo: UndoRecord, rolls: Roll[] = []): Promise<void> {
     await ChatMessage.create({
         speaker: ChatMessage.getSpeaker({ actor: target as Actor.Stored }),
         content: `<div class="barbs-chat-card">${html}${isEmptyUndo(undo) ? "" : UNDO_ROW}</div>`,
+        rolls,
         flags: { [SYSTEM_ID]: { undo } },
     } as never);
 }
@@ -328,6 +381,7 @@ export async function applyDamageToActor(
         attackContext,
         triggerDepth = 0,
         attackerUuid,
+        post = true,
     }: {
         trueDamage?: boolean;
         attack?: boolean;
@@ -345,8 +399,13 @@ export async function applyDamageToActor(
         triggerDepth?: number;
         /** Who dealt the damage, when there's no attack context. */
         attackerUuid?: string;
+        /**
+         * False: don't post the damage message, return it, and leave what follows the damage (concentration checks,
+         * redirects, triggers, lifesteal) to `after()`, so a whole hit's message can be posted first (applyHit).
+         */
+        post?: boolean;
     } = {},
-): Promise<void> {
+): Promise<DamageOutcome> {
     const creature = target.system as unknown as CreatureModel;
     const d = creature.derived;
     const notes0: string[] = [...extraNotes];
@@ -467,14 +526,18 @@ export async function applyDamageToActor(
         (baseScale !== 1 ? ` (${baseScale === 0.5 ? "half" : `×${baseScale}`} damage)` : "") +
         (trueDamage ? " (ignoring defenses)" : "") +
         blockNote;
-    await postHealthMessage(
-        target,
+    const html =
         `<p>${esc(target.name)} takes <strong>${total}</strong> damage${sourceName ? ` from ${esc(sourceName)}` : ""}${scaleNote}.</p>` +
-            evasionIcon(evasion) +
-            `<ul>${rows.join("")}</ul>${notes.map((n) => `<p>${n}</p>`).join("")}`,
-        undo,
-    );
+        evasionIcon(evasion) +
+        `<ul>${rows.join("")}</ul>${notes.map((n) => `<p>${n}</p>`).join("")}`;
+    const after = () => afterDamage();
+    if (post) {
+        await postHealthMessage(target, html, undo);
+        await after();
+    }
+    return { html, undo, total, after };
 
+    async function afterDamage(): Promise<void> {
     if (needsCheck) {
         const { concentrationCheck } = await import("../concentration.ts");
         await concentrationCheck(target, total * 2);
@@ -510,6 +573,55 @@ export async function applyDamageToActor(
         const amount = Math.floor((total * lifesteal.percent) / 100);
         if (healed && amount > 0) await applyHealingToActor(healed, amount, `Lifesteal (${lifesteal.percent}% of ${total} on ${target.name})`);
     }
+    }
+}
+
+/** What applying damage did: its message (when it wasn't posted), its undo, and what comes after it. */
+export interface DamageOutcome {
+    html: string;
+    undo: UndoRecord;
+    total: number;
+    /** Concentration checks, redirects, triggers, and lifesteal: run once the damage's message is out. */
+    after: () => Promise<void>;
+}
+
+/**
+ * One target's whole hit from a card's Apply: its damage, then (if any landed) the conditions, as one message with one
+ * undo. "Enemy 1 takes 25 damage" with the Evasion icon, then a Conditions row: each condition that landed, or struck
+ * through if resisted, with the Condition Resist roll on hover.
+ */
+export async function applyHit(
+    target: Actor.Implementation,
+    { damages, effects, sourceName }: { damages: Parameters<typeof applyDamageToActor>[]; effects: { data: Record<string, unknown>; options: ApplyEffectOptions }[]; sourceName?: string },
+): Promise<void> {
+    let undo: UndoRecord = { actorUuid: target.uuid ?? "" };
+    const parts: string[] = [];
+    const afters: (() => Promise<void>)[] = [];
+    for (const args of damages) {
+        const [t, hits, pen, src, scale, opts] = args;
+        const d = await applyDamageToActor(t, hits, pen, src, scale, { ...opts, post: false });
+        parts.push(d.html);
+        undo = mergeUndo(undo, d.undo);
+        afters.push(d.after);
+    }
+    const outcomes: EffectOutcome[] = [];
+    for (const e of effects) {
+        const o = await applyEffect(target, e.data, e.options);
+        outcomes.push(o);
+        undo = mergeUndo(undo, o.undo);
+    }
+    const chips = outcomes
+        .filter((o) => o.result === "applied" || o.result === "resisted" || o.result === "immune")
+        .map((o) => {
+            const tip = o.resist ? describeResist(o.resist, o.name) : o.result === "immune" ? `Immune to ${o.name}` : o.name;
+            const img = (o.effect?.img as string | undefined) ?? (effects.find((e) => String(e.data.name) === o.name)?.data.img as string | undefined) ?? "icons/svg/aura.svg";
+            return `<span class="condition-chip ${o.result === "applied" ? "" : "missed"}" data-tooltip="${esc(tip)}"><img src="${esc(img)}" alt="" />${esc(o.name)}</span>`;
+        });
+    if (!parts.length && !chips.length) return;
+    const heading = parts.length ? "" : `<p>${esc(target.name)}${sourceName ? `: ${esc(sourceName)}` : ""}</p>`;
+    const conditions = chips.length ? `<div class="card-conditions"><span class="section-label">Conditions</span>${chips.join("")}</div>` : "";
+    await postHealthMessage(target, heading + parts.join("") + conditions, undo, outcomes.flatMap((o) => (o.dice ? [o.dice] : [])));
+    for (const after of afters) await after();
 }
 
 export async function applyHealingToActor(target: Actor.Implementation, amount: number, sourceName?: string): Promise<void> {

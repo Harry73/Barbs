@@ -550,6 +550,34 @@ test("Ice Spear: everyone it hits rolls Evasion", async ({ caster, enemy1, enemy
     assert(dodgedMsg, "Enemy 1's dodge is posted");
 });
 
+test("Apply posts one message per target for damage and conditions, with one undo for both", async ({ caster, enemy1, enemy2, tokens }) => {
+    await enemy1.update({ "system.overrides.conditionResist": 0 });
+    await enemy2.update({ "system.overrides.conditionResist": 100 });
+    const item = await learn(caster, "Sniper", "Bola Shot");
+    for (const [token, actor, resists] of [[tokens.enemy1, enemy1, false], [tokens.enemy2, enemy2, true]]) {
+        target(token);
+        const t0 = Date.now();
+        await withChoices({ spotting: false }, () => caster.useAbility(item));
+        const card = await latestCard("Bola Shot", t0);
+        const before = health(actor);
+        await click(card, "applyAll", { shift: false });
+        await sleep(700);
+        const msgs = game.messages.contents.filter((m) => m.timestamp >= t0 && m.id !== card.id);
+        equal(msgs.length, 1, `messages for ${actor.name}'s hit`);
+        const chip = new DOMParser().parseFromString(msgs[0].content, "text/html").querySelector(".condition-chip");
+        assert(chip && /Slowed/.test(chip.textContent), "the message lists Slowed");
+        assert(/Condition Resist vs Slowed/.test(chip.dataset.tooltip ?? ""), "with the resist roll on hover");
+        equal(chip.classList.contains("missed"), resists, `struck through only if resisted (${actor.name})`);
+        equal(actor.statuses.has("slowed"), !resists, `${actor.name} Slowed`);
+        if (!resists) {
+            await click(msgs[0], "undo");
+            await sleep(600);
+            equal(health(actor), before, "undo gives the health back");
+            equal(actor.statuses.has("slowed"), false, "and takes Slowed off");
+        }
+    }
+});
+
 /* ---------- Runner ---------- */
 
 async function runTests(filter) {

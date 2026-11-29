@@ -19,6 +19,7 @@ import {
     applyDamageToActor,
     applyEffectToActor,
     applyHealingToActor,
+    applyHit,
     applyResourceChangeToActor,
     applyShieldingToActor,
     type ApplyEffectOptions,
@@ -27,7 +28,7 @@ import { deleteExisting } from "./documents/delete-existing.ts";
 
 const CHANNEL = `system.${SYSTEM_ID}` as const;
 
-type Requests = {
+export type Requests = {
     damage: {
         hits: Partial<Record<DamageKey, number>>[];
         penetration: Partial<Record<DamageKey, number>>;
@@ -56,6 +57,12 @@ type Requests = {
     resource: { resource: "stamina" | "mana"; delta: number; sourceName?: string };
     healing: { amount: number; sourceName?: string };
     effect: { data: Record<string, unknown>; options: ApplyEffectOptions };
+    /** One target's whole hit from a card's Apply: its damage and the conditions, as one message (see applyHit). */
+    hit: {
+        damages: Requests["damage"][];
+        effects: { data: Record<string, unknown>; options: ApplyEffectOptions }[];
+        sourceName?: string;
+    };
 };
 type RequestType = keyof Requests;
 
@@ -104,22 +111,39 @@ async function performGM(message: GMSocketMessage): Promise<void> {
     }
 }
 
+/** A damage request as applyDamageToActor's arguments. */
+function damageArgs(actor: Actor.Implementation, p: Requests["damage"]): Parameters<typeof applyDamageToActor> {
+    return [
+        actor,
+        p.hits,
+        p.penetration,
+        p.sourceName,
+        p.scale,
+        {
+            trueDamage: p.trueDamage,
+            attack: p.attack,
+            triggerDepth: p.triggerDepth,
+            attackerUuid: p.attackerUuid,
+            unblockableChance: p.unblockableChance,
+            acReduction: p.acReduction,
+            lifesteal: p.lifesteal,
+            notes: p.notes,
+            evasion: p.evasion,
+            attackContext: p.attackContext,
+        },
+    ];
+}
+
 async function perform<T extends RequestType>(actor: Actor.Implementation, type: T, payload: Requests[T]): Promise<void> {
     switch (type) {
         case "damage": {
-            const p = payload as Requests["damage"];
-            return applyDamageToActor(actor, p.hits, p.penetration, p.sourceName, p.scale, {
-                trueDamage: p.trueDamage,
-                attack: p.attack,
-                triggerDepth: p.triggerDepth,
-                attackerUuid: p.attackerUuid,
-                unblockableChance: p.unblockableChance,
-                acReduction: p.acReduction,
-                lifesteal: p.lifesteal,
-                notes: p.notes,
-                evasion: p.evasion,
-                attackContext: p.attackContext,
-            });
+            await applyDamageToActor(...damageArgs(actor, payload as Requests["damage"]));
+            return;
+        }
+        case "hit": {
+            const p = payload as Requests["hit"];
+            await applyHit(actor, { damages: p.damages.map((d) => damageArgs(actor, d)), effects: p.effects, sourceName: p.sourceName });
+            return;
         }
         case "healing": {
             const p = payload as Requests["healing"];
