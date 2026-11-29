@@ -231,6 +231,8 @@ const GROUP_HINTS: Record<string, string> = {
     "@combat.": "your combat stats",
 };
 
+const RULEBOOK_CREATURE_TYPES = ["demon", "dragon", "construct", "golem", "organism", "spirit", "totem", "humanoid", "beast", "elemental", "plant", "undead"];
+
 /** Ability names, classes, and tags from the abilities compendium: read once, since it doesn't change in play. */
 let compendium: Promise<Pick<Vocabulary, "abilities" | "classes" | "tags">> | null = null;
 
@@ -256,7 +258,9 @@ export async function loadVocabulary(): Promise<Vocabulary> {
         }
         return { abilities: sorted(abilities), classes: sorted(classes), tags: sorted(tags) };
     })();
-    const creatureTypes = new Set<string>();
+    // The kinds of creature the rulebook talks about, so `target:type:` has suggestions before anyone has filled in an
+    // actor's Creature types field; plus whatever has been filled in.
+    const creatureTypes = new Set<string>(RULEBOOK_CREATURE_TYPES);
     const effects = new Set<string>();
     for (const actor of game.actors ?? []) {
         const text = (actor.system as unknown as { details?: { creatureTypes?: string } }).details?.creatureTypes ?? "";
