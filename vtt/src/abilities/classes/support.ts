@@ -1,6 +1,7 @@
 /**
  * Support casters, controllers, alchemists, and spellblades. See ../catalog.ts.
  */
+import { powerSpike, powerSpikeChoices } from "../power-spike.ts";
 import {
     around,
     battlefield,
@@ -633,6 +634,11 @@ export const SUPPORT: Record<string, AbilityAutomation> = {
                 changes: [stat("conditionResist", ctx.scale(20)), { key: `system.conditionResistBonus.${String(ctx.choices.condition)}`, value: ctx.scale(20) }],
             },
         ],
+    },
+    "Symbiote/Power Spike": {
+        // Pick one of your buffs on the target; it's rebuilt at 150% effectiveness with half its time left.
+        targetChoices: (caster, targets) => powerSpikeChoices(caster, targets),
+        run: (ctx) => powerSpike(ctx),
     },
     "Symbiote/Embolden Soul": {
         target: [{ category: "buff", description: "<p>Loses its Minor Action but gains an extra Major Action each turn. Makes a free attack when this ends.</p>" }],

@@ -239,7 +239,11 @@ export async function runAutomation(opts: RunOptions): Promise<void> {
         tags.includes("concentration") && !ongoing && !(automation?.choices ?? []).some((c) => c.key === "concentrate")
             ? [{ key: "concentrate", label: "Concentrate on it", type: "checkbox", default: true, hint: "Its effects end when your concentration does." }]
             : [];
-    const allChoices = [...(automation?.choices ?? []), ...passiveChoices, ...concentrationChoice];
+    // Questions about whoever's targeted (Power Spike: which of your buffs on them). A message instead stops the cast.
+    const targeted = [...(game.user?.targets ?? [])].map((t) => t.actor).filter((a): a is Actor.Implementation => !!a);
+    const aboutTargets = automation?.targetChoices?.(actor, targeted) ?? [];
+    if (typeof aboutTargets === "string") return void ui.notifications?.warn(aboutTargets);
+    const allChoices = [...(automation?.choices ?? []), ...aboutTargets, ...passiveChoices, ...concentrationChoice];
     const choiceSpecs = bindChoices(actor, allChoices);
     const asked = await askChoices(opts.title, choiceSpecs);
     if (asked === null) return;
@@ -346,8 +350,8 @@ export async function runAutomation(opts: RunOptions): Promise<void> {
             selfEffects.push(String(data.name));
         }
     }
-    for (const resolved of selfSpecs) {
-        const data = buildEffectData(resolved, source);
+    for (const [index, resolved] of selfSpecs.entries()) {
+        const data = buildEffectData(resolved, { ...source, cast: { context: contextData(ctx), side: "self", index, automationKey: opts.automationKey } });
         if (markerFlags) foundry.utils.mergeObject(data, { flags: markerFlags });
         const applied = await applyEffectToActor(actor, data, { announce: false });
         if (applied) {
@@ -356,6 +360,9 @@ export async function runAutomation(opts: RunOptions): Promise<void> {
         }
         selfEffects.push(String(resolved.name ?? opts.title));
     }
+
+    // Custom work an ability does once it's paid for (Power Spike's empowering), with notes for the card.
+    const ranNotes = automation?.run ? await automation.run(ctx) : [];
 
     // 5. Roll
     const targetSpecs = resolve(automation?.target, ctx) ?? [];
@@ -575,6 +582,7 @@ export async function runAutomation(opts: RunOptions): Promise<void> {
     const notes = [
         ...rollNotes,
         ...selfNotes,
+        ...ranNotes,
         ...(resolve(automation?.notes, ctx) ?? []),
         ...(result && automation?.summarize ? automation.summarize(result, ctx) : []),
         ...(areaResult ? [`Area: ${areaResult.tokens.map((t) => t.name).join(", ") || "no one"}.`] : []),

@@ -867,6 +867,53 @@ test("Charge staff: stacks, spends, aura, button, and mana at the end", async ({
     }
 });
 
+test("Power Spike: rebuilds your buff at 150% with half its time left, and undoes", async ({ caster, tokens }) => {
+    const buff = async (className, name) => {
+        const item = await learn(caster, className, name);
+        target(tokens.caster);
+        const t0 = Date.now();
+        await withChoices({ reaction: false }, () => caster.useAbility(item));
+        await click(await latestCard(name, t0), "applyAll");
+        return until(() => caster.effects.find((e) => e.name === name), name);
+    };
+    const spike = await learn(caster, "Symbiote", "Power Spike");
+    const cast = async (effect) => {
+        target(tokens.caster);
+        const t0 = Date.now();
+        await withChoices({ buff: effect.id }, () => caster.useAbility(spike));
+        return t0;
+    };
+    const speed = () => caster.system.derived.stats.speed.value;
+    const base = speed();
+    let bolster = await buff("Symbiote", "Bolster Speed");
+    equal(speed(), base + 30, "Bolster Speed: +30");
+    equal(bolster._source.duration.value, 5, "1 minute is 5 rounds");
+
+    const t0 = await cast(bolster);
+    await until(() => speed() === base + 45, "+45 speed after the spike");
+    bolster = caster.effects.find((e) => e.name === "Bolster Speed");
+    equal(bolster._source.duration.value, 2, "half of 5 rounds left, rounded down to a round: 2");
+    equal(bolster.getFlag("barbs", "cast").context.effectiveness, 1.5, "cast at 150% now");
+    const msg = await until(() => game.messages.contents.find((m) => m.timestamp >= t0 && m.content.includes("is Power Spiked")), "the spike message");
+    assert(msg.content.includes("150% effectiveness, 20 seconds left"), `the message: ${msg.content}`);
+
+    // Spiking again compounds; undoing that spike puts the first back.
+    const t1 = await cast(bolster);
+    // 30 × 1.5 × 1.5 = 67.5, and speed is a whole number.
+    await until(() => speed() === Math.round(base + 67.5), `+67.5 after a second spike (have ${speed() - base})`);
+    const again = await until(() => game.messages.contents.find((m) => m.timestamp >= t1 && m.content.includes("is Power Spiked")), "the second message");
+    await click(again, "undo");
+    await until(() => speed() === base + 45, "undo puts the first spike back");
+
+    // An hour-long buff halves to 30 minutes (by 10-minute steps).
+    const mind = await buff("Symbiote", "Strengthen Mind");
+    await cast(mind);
+    await until(() => caster.effects.find((e) => e.name === "Strengthen Mind")?.duration.units === "minutes", "the spiked Strengthen Mind");
+    const spiked = caster.effects.find((e) => e.name === "Strengthen Mind");
+    equal(`${spiked._source.duration.value} ${spiked._source.duration.units}`, "30 minutes", "1 hour → 30 minutes");
+    equal(Number(spiked.system.modifiers[0].value), 45, "+30 skills → +45");
+});
+
 /* ---------- Runner ---------- */
 
 async function runTests(filter) {

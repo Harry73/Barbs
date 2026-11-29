@@ -227,6 +227,24 @@ export async function applyEffect(
     return { ...base, result: "applied", effect, replaced: removed, resist, dice, undo: { ...base.undo, createdEffects: [effect.uuid ?? ""], removedEffects: removed } };
 }
 
+/**
+ * Swap one of the actor's effects for a rebuilt version of it (Power Spike's empowered buff), keeping its place in
+ * time: the new data carries the old start. Posts `text` with an undo that puts the old one back.
+ */
+export async function replaceEffectOnActor(actor: Actor.Implementation, effectId: string, data: Record<string, unknown>, text: string): Promise<void> {
+    const old = actor.effects.get(effectId) as ActiveEffect.Implementation | undefined;
+    if (!old) return void ui.notifications?.warn(`${actor.name} doesn't have that effect any more.`);
+    const snapshot = snapshotEffect(old);
+    await actor.deleteEmbeddedDocuments("ActiveEffect", [effectId]);
+    const [created] = (await actor.createEmbeddedDocuments("ActiveEffect", [data as never])) as ActiveEffect.Implementation[];
+    const undo: UndoRecord = { actorUuid: actor.uuid ?? "", createdEffects: created ? [created.uuid ?? ""] : [], removedEffects: [snapshot] };
+    await ChatMessage.create({
+        speaker: ChatMessage.getSpeaker({ actor: actor as Actor.Stored }),
+        content: `<div class="barbs-chat-card"><p>${esc(text)}</p>${UNDO_ROW}</div>`,
+        flags: { [SYSTEM_ID]: { undo } },
+    } as never);
+}
+
 /** The message for one effect applied on its own (a zone's, a trigger's, a self-buff from an item). */
 async function announceEffect(target: Actor.Implementation, o: EffectOutcome, sourceName?: string): Promise<void> {
     const speaker = ChatMessage.getSpeaker({ actor: target as Actor.Stored });

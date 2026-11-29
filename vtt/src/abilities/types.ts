@@ -355,6 +355,13 @@ export interface AbilityAutomation {
     self?: Dyn<EffectSpec[]>;
     /** Effects offered as "Apply" buttons on the chat card, for the caster's targets. */
     target?: Dyn<EffectSpec[]>;
+    /**
+     * Questions that depend on who's targeted, asked with the others (Power Spike: which of your buffs on them). A
+     * string instead stops the cast with that message, before anything is paid.
+     */
+    targetChoices?: (caster: Actor.Implementation, targets: Actor.Implementation[]) => ChoiceSpec[] | string;
+    /** Custom work once the ability is paid for (Power Spike's empowering). Its lines go on the card as notes. */
+    run?: (ctx: UseContext) => Promise<string[]>;
     /** Reminders for the parts the system doesn't handle (dashes, forced movement, terrain, ...). */
     notes?: Dyn<string[]>;
     /** Extra notes computed from the roll, e.g. counting sixes. */

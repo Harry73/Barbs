@@ -1,7 +1,21 @@
 import { SYSTEM_ID } from "../config.ts";
 import { isTurnDuration, parseDuration } from "../effects/apply.ts";
 import { abilityKey } from "./catalog.ts";
+import type { ContextData } from "./context.ts";
 import type { EffectSpec } from "./types.ts";
+
+/**
+ * How an effect was cast, so it can be rebuilt from its ability later (Power Spike rebuilds a buff at higher
+ * effectiveness): the cast's context, which of the ability's effect lists it came from and where in it, and the
+ * source it was built with.
+ */
+export interface CastInfo {
+    context: ContextData;
+    side: "self" | "target";
+    index: number;
+    automationKey?: string;
+    source?: Omit<EffectSource, "cast">;
+}
 
 /** What an effect needs to know about the ability that created it. Stored in chat card flags. */
 export interface EffectSource {
@@ -16,6 +30,8 @@ export interface EffectSource {
     effectiveness?: number;
     /** The caster's concentration this cast is maintained by: its effects end when it does. */
     concentrationKey?: string;
+    /** How it was cast, stored on the effect (see CastInfo). */
+    cast?: CastInfo;
 }
 
 /** Flags can't hold Infinity (it serializes to null), so "stacks without limit" is stored as a large number. */
@@ -109,6 +125,7 @@ export function buildEffectData(spec: EffectSpec, source: EffectSource): Record<
                 ...(isTurnDuration(durationText) ? { turnDuration: durationText } : {}),
                 ...(source.casterUuid ? { casterUuid: source.casterUuid } : {}),
                 ...(source.concentrationKey ? { concentrationKey: source.concentrationKey } : {}),
+                ...(source.cast ? { cast: { ...source.cast, source: (({ cast: _cast, ...rest }) => rest)(source) } } : {}),
                 ...(spec.cleanse?.length ? { cleanse: spec.cleanse } : {}),
                 // A spec that only cleanses creates no effect.
                 ...(spec.cleanse?.length &&

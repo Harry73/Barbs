@@ -347,6 +347,15 @@ Some effects are counters instead (Analytical Shooter): Max stacks 1, a count ra
 (Value: how many; Type: the most it can have), and formulas that read it as `@effect.stacks`. Their numbers don't
 multiply on their own. "Remove stacks" lowers either kind.
 
+**Rebuilding a buff** (`src/abilities/power-spike.ts`): every effect an ability creates remembers how it was cast
+(`flags.barbs.cast`: the cast's choices, targets, rolls, and effectiveness, which of the ability's effect lists it
+came from, and where in it). Symbiote's Power Spike uses that: it asks which of your buffs on the target to empower,
+rebuilds that buff from its ability at 1.5× the effectiveness it was cast with (so whatever that buff scales with
+effectiveness scales, and nothing else), keeps its stacks and concentration, and halves the time it has left,
+rounded down to a round (10 seconds) for minute-long buffs, 10 minutes for hour-long ones, and 6 hours for day-long
+ones. Spiking it again compounds. The swap is done by whoever owns the target (the GM for someone else's character),
+with an undo. Buffs made by hand or granted by items have no ability to rebuild from, so they aren't offered.
+
 Abilities with buttons (`action()` in `src/abilities/helpers.ts`): Analytical Shooter (one buff; "Keep aiming" while
 concentrating adds a stack worth +10% crit chance / +25% crit damage, capped at 100% / 200%, and attacking ends the
 concentration), Impenetrable Mist (spend 20 mana to block, while concentrating), Ice Block (block once), Grand
@@ -438,6 +447,8 @@ looked up by name when the ability is used, so characters that already own an ab
 | `summon` / `summonActions` | A creature's stat block, and automation for its actions. |
 | `self` / `target` | Effects for the caster (applied now) and for targets (Apply buttons on the card). |
 | `notes` / `summarize` | Reminders for what isn't automated, and notes computed from the roll. |
+| `targetChoices` | Questions that depend on who's targeted, asked with the others; a string stops the cast with that message. |
+| `run` | Custom work once the ability is paid for; returns notes for the card. Power Spike uses both. |
 
 Any field can be a function of the use context (`ctx`): `ctx.choices`, `ctx.targets` (actors targeted), `ctx.buffs`
 (the caster's buff count), `ctx.rolls`, `ctx.result` (after the roll), and `ctx.scale()` / `ctx.dice()` for buff

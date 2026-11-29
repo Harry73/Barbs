@@ -614,7 +614,15 @@ function onSide(flags: CardFlags, target: Target, side: "allies" | "enemies"): b
 type EffectRequest = Requests["effect"];
 
 /** One of the card's effects for a target, as a request (null when it doesn't apply to them: range, side, a chance). */
-function targetEffectRequest(flags: CardFlags, target: Target, spec: EffectSpec, ctx: UseContext, skipResist: boolean, redirected = false): EffectRequest | null {
+function targetEffectRequest(
+    flags: CardFlags,
+    target: Target,
+    spec: EffectSpec,
+    ctx: UseContext,
+    skipResist: boolean,
+    redirected = false,
+    index = 0,
+): EffectRequest | null {
     const source = flags.effectSource!;
     const { actor } = target;
     // Distance-limited effects only land on targets in range of them (Glacial Crash: Frozen within 5 ft).
@@ -631,7 +639,8 @@ function targetEffectRequest(flags: CardFlags, target: Target, spec: EffectSpec,
     const redirects = redirected ? 1 : (flags.redirects ?? 0);
     const resolved = spec.resolve ? spec.resolve(actor, spec, ctx, { redirects }) : spec;
     if (!resolved) return null;
-    const data = buildEffectData(resolved, source);
+    const cast = flags.context ? { context: flags.context, side: "target" as const, index, automationKey: flags.automationKey } : undefined;
+    const data = buildEffectData(resolved, { ...source, cast });
     // Shift-click skips the Condition Resist roll, for when the GM rules it can't be resisted.
     const resistible = !skipResist && (resolved.resistible ?? resolved.category === "condition");
     return { data, options: { resistible, sourceName: flags.sourceName, resistPenalty: flags.crReduction, attackContext: attackContext(flags) } };
@@ -677,8 +686,8 @@ async function applyAll(flags: CardFlags, targets: Target[], { redirected = fals
         // the only defense against them, which is the argument for it.
         if (!landed) continue;
         const requests: EffectRequest[] = [];
-        if (effects) for (const spec of effects.specs) {
-            const r = targetEffectRequest(flags, target, spec, effects.ctx, skipRolls, redirected);
+        if (effects) for (const [index, spec] of effects.specs.entries()) {
+            const r = targetEffectRequest(flags, target, spec, effects.ctx, skipRolls, redirected, index);
             if (r) requests.push(r);
         }
         for (const data of flags.extraEffects ?? []) {

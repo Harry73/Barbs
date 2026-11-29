@@ -22,6 +22,7 @@ import {
     applyHit,
     applyResourceChangeToActor,
     applyShieldingToActor,
+    replaceEffectOnActor,
     type ApplyEffectOptions,
 } from "./effects/apply.ts";
 import { deleteExisting } from "./documents/delete-existing.ts";
@@ -57,6 +58,8 @@ export type Requests = {
     resource: { resource: "stamina" | "mana"; delta: number; sourceName?: string };
     healing: { amount: number; sourceName?: string };
     effect: { data: Record<string, unknown>; options: ApplyEffectOptions };
+    /** Swap one of the actor's effects for a rebuilt one (Power Spike), with a message to undo it. */
+    replaceEffect: { effectId: string; data: Record<string, unknown>; text: string };
     /** One target's whole hit from a card's Apply: its damage and the conditions, as one message (see applyHit). */
     hit: {
         damages: Requests["damage"][];
@@ -148,6 +151,11 @@ async function perform<T extends RequestType>(actor: Actor.Implementation, type:
         case "healing": {
             const p = payload as Requests["healing"];
             return applyHealingToActor(actor, p.amount, p.sourceName);
+        }
+        case "replaceEffect": {
+            const p = payload as Requests["replaceEffect"];
+            await replaceEffectOnActor(actor, p.effectId, p.data, p.text);
+            return;
         }
         case "cleanse": {
             const p = payload as Requests["cleanse"];
