@@ -4,6 +4,7 @@
  */
 import { SYSTEM_ID } from "../config.ts";
 import { stacksOf, type BarbsEffectModel } from "../data/effect.ts";
+import { describeEffect } from "../effects/bonuses.ts";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -69,6 +70,10 @@ export class EffectsPanel extends HandlebarsApplicationMixin(ApplicationV2) {
                     : "",
                 stacksOf(effect) ? `<p>${stacksOf(effect)} stack(s).</p>` : "",
                 system.singleUse ? "<p>Single use: consumed by your next matching roll.</p>" : "",
+                // What it does, in words ("Additional 2d8 air magic damage for bow attacks"), then its own text.
+                ((lines) => (lines.length ? `<ul class="barbs-effect-lines">${lines.map((l) => `<li>${escape(l)}</li>`).join("")}</ul>` : ""))(
+                    describeEffect(effect as never),
+                ),
                 effect.description ?? "",
                 effect.isOwner && !source ? "<p class=\"hint\">Left-click to edit, right-click to remove.</p>" : "",
             ].join("");

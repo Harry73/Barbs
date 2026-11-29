@@ -2,7 +2,7 @@
  * The Bonuses list: everything a bonus row can be, and plain-English one-liners for bonuses and triggers ("AC +5",
  * "Damage multiplier 20% physical, physical rolls", "You hit: restore 5 stamina") for sheets that summarize effects.
  */
-import { MODIFIER_TYPES, STATUSES, TRIGGER_EVENTS, WEAPON_CATEGORIES, WEAPON_FILTERS } from "../config.ts";
+import { ELEMENTS, MODIFIER_TYPES, STATUSES, TRIGGER_EVENTS, WEAPON_CATEGORIES } from "../config.ts";
 import type { RollModifierData, TriggerData } from "../data/effect.ts";
 import { changeKeyGroups, damageBucketLabel } from "./change-keys.ts";
 
@@ -66,12 +66,57 @@ function statusLine(value: string, m: RollModifierData): string {
     return `On hit: ${chance ? `${chance}% chance to inflict ${what}` : `inflict ${what}`}${limits.length ? `, ${limits.join(", ")}` : ""}`;
 }
 
-/** Bonus types whose damage type column means something. */
-const USES_DAMAGE_TYPE = new Set(["damage", "multiplier", "penetration", "convert", "incomingDamage", "dot"]);
+/** "air magic", "physical", "magic" (all magic), or nothing for every type. */
+function typeWords(type: string | undefined): string {
+    if (!type || type === "all") return "";
+    if (type === "allMagic") return "magic";
+    return (ELEMENTS as readonly string[]).includes(type) ? `${type} magic` : type;
+}
+
+/** "2d8", "20", or a formula in brackets; plain arithmetic (a stacked "(-10) * 2") is worked out. */
+function amount(value: string): string {
+    const v = value.trim();
+    if (/^[\d\s+\-*/().]+$/.test(v) && /[*/+()]|\d\s*-/.test(v)) {
+        try {
+            return String(Math.round(Number(Roll.safeEval(v)) * 10) / 10);
+        } catch {
+            return v;
+        }
+    }
+    return /^-?[\d.]+$/.test(v) || /^\d*d\d+$/i.test(v) ? v : `(${v})`;
+}
+
+/** Which attacks a row is for: "for bow attacks", "on spells". */
+function forWhat(m: RollModifierData): string {
+    if (m.weapon === "ranged" || m.weapon === "melee") return `for ${m.weapon} weapon attacks`;
+    if (m.weapon) return `for ${((WEAPON_CATEGORIES as Record<string, string>)[m.weapon] ?? m.weapon).toLowerCase()} attacks`;
+    return ({ physical: "on physical attacks", magic: "on spells", psychic: "on psionics", healing: "on healing" } as Record<string, string>)[m.rollType] ?? "";
+}
+
+/** A condition fact in words where there's an obvious way to say it ("against demons", "on spells"). */
+function conditionWords(conditions: string | undefined): string[] {
+    const statusName = (id: string) => STATUSES.find((s) => s.id === id)?.name ?? id;
+    return (conditions ?? "")
+        .split(",")
+        .map((c) => c.trim())
+        .filter(Boolean)
+        .map((c) => {
+            const [a, b, ...rest] = c.split(":");
+            const x = rest.join(":");
+            if (a === "target" && b === "type" && x) return `against ${x}s`;
+            if (a === "target" && b === "status" && x) return `against ${statusName(x)} targets`;
+            if (a === "ability" && b === "tag" && x) return x === "spell" ? "on spells" : x === "attack" ? "on attacks" : `on ${x} abilities`;
+            if (a === "area" && b) return `on ${b} areas`;
+            if (a === "area" && !b) return "on area attacks";
+            if (a === "self" && b === "status" && x) return `while ${statusName(x)}`;
+            if (a === "self" && b === "effect" && x) return `while you have ${x.replace(/-/g, " ")}`;
+            return `if ${c}`;
+        });
+}
 
 /**
- * One bonus row as a line, with its limits: "Damage multiplier 20% physical, physical rolls, if target:type:demon".
- * `scope` is where the effect applies from outside the row ("attacks with Longbow", "next roll only").
+ * One bonus row as a sentence, with its limits: "Additional 2d8 air magic damage for bow attacks", "20% more damage
+ * against demons". `scope` is where the effect applies from outside the row ("attacks with Longbow", "next roll only").
  */
 export function describeBonus(m: RollModifierData, scope: string[] = []): string {
     const line = describeRow(m);
@@ -80,29 +125,88 @@ export function describeBonus(m: RollModifierData, scope: string[] = []): string
 
 function describeRow(m: RollModifierData): string {
     const value = String(m.value ?? "").trim();
-    if (m.type === "stat") return statLine(m.key ?? "", value);
-    if (m.type === "block") return `Blocks ${value}% of the next attack`;
-    if (m.type === "dot") return `Takes ${value} ${m.damageType || "physical"} damage each turn`;
-    if (m.type === "note") return value;
+    if (m.type === "stat") return statLine(m.key ?? "", amount(value));
     if (m.type === "status") return statusLine(value, m);
+    const v = amount(value);
+    const n = Number(v);
+    const abs = Number.isFinite(n) ? String(Math.abs(n)) : v;
+    const type = typeWords(m.damageType);
+    const t = type ? `${type} ` : "";
+    const physical = m.damageType === "physical";
+    const sentence = ((): string => {
+        switch (m.type) {
+            case "block": return `Blocks ${v}% of the next attack`;
+            case "dot": return `Takes ${v} ${typeWords(m.damageType) || "physical"} damage at the start of each turn`;
+            case "note": return value;
+            case "damage": return `Additional ${v} ${t}damage`;
+            case "multiplier": return n < 0 ? `${abs}% less ${t}damage` : `${v}% more ${t}damage`;
+            case "penetration": return `Ignores ${v}% of the target's ${physical ? "AC" : type && type !== "magic" ? `MR against ${type}` : "MR"}`;
+            case "critChance": return `+${v}% crit chance`;
+            case "critDamage": return `+${v}% crit damage`;
+            case "canCrit": return "Spells can crit";
+            case "cannotMiss": return "Attacks can't miss";
+            case "comboChance": return `+${v}% combo chance`;
+            case "convert": return `Damage becomes ${type || "another type"}`;
+            case "accuracy": return `+${v}% accuracy`;
+            case "lethality": return `${v}% lethality`;
+            case "lifesteal": return `${v}% lifesteal`;
+            case "unblockable": return `${v}% chance attacks can't be blocked`;
+            case "bleedConvert": return `${v}% of physical damage becomes Bleed`;
+            case "shred": return `Hits shred ${v} AC while this lasts`;
+            case "acReduction": return `Attacks ignore ${v} of the target's AC`;
+            case "crShred": return `Targets have ${v}% less Condition Resist against these attacks`;
+            case "evShred": return `Targets have ${v}% less Evasion against these attacks`;
+            case "buffStrip": return `Hits strip ${v} buff(s)`;
+            case "forcedMovement": return `Hits push the target ${v} ft`;
+            case "vulnerability": return `Hits leave the target ${v}% more vulnerable to ${type || "all"} damage`;
+            case "incomingDamage": return n < 0 ? `Takes ${abs}% less ${t}damage` : `Takes ${v}% more ${t}damage`;
+            case "incomingAC": return `${n < 0 ? "" : "+"}${v} AC against attacks`;
+            case "incomingACPercent": return `AC ${n < 0 ? `reduced by ${abs}` : `increased by ${v}`}% against attacks`;
+            case "incomingEvasion": return `${n < 0 ? "" : "+"}${v}% Evasion against attacks`;
+            case "incomingCR": return `${n < 0 ? "" : "+"}${v}% Condition Resist against attacks`;
+            default: return `${(MODIFIER_TYPES as Record<string, string>)[m.type] ?? m.type} ${v}`;
+        }
+    })();
+    const limits = [
+        ["block", "dot", "note", "canCrit"].includes(m.type) || m.type.startsWith("incoming") ? "" : forWhat(m),
+        m.onCrit ? "on crits" : "",
+        ...conditionWords(m.conditions),
+    ].filter(Boolean);
+    // "Additional 2d8 air magic damage for bow attacks", "… on spells, on line areas", "…, if self:buffs >= 2".
+    const line = limits.length ? `${sentence} ${limits.join(", ")}` : sentence;
+    return line.replace(/(\S) (if|while) /, "$1, $2 ");
+}
 
-    const label = (MODIFIER_TYPES as Record<string, string>)[m.type] ?? m.type;
-    // "Damage multiplier (%)" + 20 → "Damage multiplier 20%"; "Can crit (spells)" stays as it is.
-    const percent = label.includes("(%");
-    const base = label.replace(/\s*\((%|%, stacking|count|ft|flat)\)/, "").replace(/\s*\(id \[chance%\]\)/, "");
-    const unit = percent ? "%" : label.includes("(ft)") ? " ft" : "";
-    const flag = m.type === "canCrit" || m.type === "cannotMiss";
-    const parts = [flag ? base : `${base} ${value}${value ? unit : ""}`.trim()];
-    if (USES_DAMAGE_TYPE.has(m.type) && m.damageType && m.damageType !== "all") parts[0] += ` ${damageBucketLabel(m.damageType).toLowerCase()}`;
-    const limits: string[] = [];
-    if (m.rollType && m.rollType !== "all") limits.push(`${m.rollType} rolls`);
-    if (m.weapon) {
-        const weapon = (WEAPON_CATEGORIES as Record<string, string>)[m.weapon] ?? (WEAPON_FILTERS as Record<string, string>)[m.weapon] ?? m.weapon;
-        limits.push(`with ${weapon.toLowerCase()}`);
+/** A core change as a line ("Water vulnerability +20%"); stat changes read like stat bonus rows. */
+export function describeChange(change: { key: string; type?: string; value: unknown }): string {
+    const value = amount(String(change.value ?? ""));
+    if ((change.type ?? "add") !== "add") return `${change.key.replace(/^system\./, "")} ${change.type} ${value}`;
+    return statLine(change.key, value);
+}
+
+/** What an effect does, a line per thing: its stats and bonuses, triggers, buttons, and aura. */
+export function describeEffect(effect: {
+    changes?: { key: string; type?: string; value: unknown }[];
+    system: { modifiers?: RollModifierData[]; triggers?: TriggerData[]; pulse?: { formula?: string; damageType?: string; radius?: number; affects?: string; when?: string; trueDamage?: boolean } };
+}): string[] {
+    const lines: string[] = [];
+    for (const c of effect.changes ?? []) lines.push(describeChange(c));
+    for (const m of effect.system.modifiers ?? []) if (m.type !== "stat") lines.push(describeBonus(m));
+    const triggers = effect.system.triggers ?? [];
+    for (const t of triggers) if (t.event !== "use") lines.push(describeTrigger(t));
+    for (const label of new Set(triggers.filter((t) => t.event === "use").map((t) => t.label))) if (label) lines.push(`Button: ${label}`);
+    const pulse = effect.system.pulse;
+    if (pulse?.formula) {
+        const when = pulse.when === "end" ? "at the end of your turn" : pulse.when === "everyEnd" ? "at the end of every turn" : "at the start of your turn";
+        const who = pulse.affects === "allies" ? "allies" : pulse.affects === "all" ? "everyone" : "enemies";
+        const where = `${who[0].toUpperCase()}${who.slice(1)} within ${pulse.radius ?? 0} ft`;
+        lines.push(
+            pulse.trueDamage
+                ? `${where} lose ${amount(pulse.formula)} health ${when}`
+                : `${where} take ${amount(pulse.formula)} ${typeWords(pulse.damageType) || "physical"} damage ${when}`,
+        );
     }
-    if (m.onCrit) limits.push("on crit");
-    if (m.conditions?.trim()) limits.push(`if ${m.conditions.trim()}`);
-    return [parts[0], ...limits].join(", ");
+    return lines;
 }
 
 /** One trigger as a line: "You hit: restore 5 stamina", "You hit: grant Fervor (25%, once per turn)". */

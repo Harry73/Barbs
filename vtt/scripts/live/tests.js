@@ -914,6 +914,24 @@ test("Power Spike: rebuilds your buff at 150% with half its time left, and undoe
     equal(Number(spiked.system.modifiers[0].value), 45, "+30 skills → +45");
 });
 
+test("effects panel: hovering an effect says what it does", async ({ caster, tokens }) => {
+    canvas.tokens.releaseAll();
+    tokens.caster.control({ releaseOthers: true });
+    const arc = await learn(caster, "Air Duelist", "Arc of Air");
+    await withChoices({}, () => caster.useAbility(arc));
+    const moonwalk = await learn(caster, "Dancer", "Moonwalk");
+    for (let i = 0; i < 3; i++) await withChoices({ combo: false }, () => caster.useAbility(moonwalk));
+    const tip = (name) =>
+        until(() => {
+            const icon = [...document.querySelectorAll("#barbs-effects-panel [data-tooltip-html]")].find((e) => e.dataset.tooltipHtml.includes(`<h4>${name}</h4>`));
+            return icon?.dataset.tooltipHtml;
+        }, `${name} in the effects panel`);
+    const arcTip = await tip("Arc of Air");
+    assert(arcTip.includes("<li>Additional 2d8 air magic damage for bow attacks</li>"), `Arc of Air's tooltip: ${arcTip}`);
+    const walkTip = await until(async () => ((await tip("Moonwalk")).includes("+30") ? tip("Moonwalk") : null), "Moonwalk at 3 stacks");
+    assert(/Movement Speed \+30/.test(walkTip), `Moonwalk's tooltip shows the stacked total: ${walkTip}`);
+});
+
 /* ---------- Runner ---------- */
 
 async function runTests(filter) {

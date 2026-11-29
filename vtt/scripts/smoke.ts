@@ -432,10 +432,16 @@ try {
         assert.equal(lines[0], "AC +5");
         assert.equal(lines[1], "Evasion -5%");
         assert.equal(lines[2], "AC reduced by 10%");
-        assert.equal(lines[5], "Damage multiplier 20% physical, physical rolls");
-        assert.equal(lines[6], "Damage multiplier 100%, if target:type:demon");
+        assert.equal(lines[5], "20% more physical damage on physical attacks");
+        assert.equal(lines[6], "100% more damage against demons");
         assert.equal(lines[3], "+30 Athletics: Pain Tolerance");
         assert.equal(lines[8], "On hit: 20% chance to inflict Burned (20)");
+        assert.equal(lines[7], "Ignores 15% of the target's MR");
+        assert.equal(lines[9], "Blocks 100% of the next attack");
+        // Arc of Air's row, as onHit() builds it.
+        assert.equal(describeBonus(row("damage", "2d8", { damageType: "air", rollType: "physical", weapon: "bow" })), "Additional 2d8 air magic damage for bow attacks");
+        assert.equal(describeBonus(row("multiplier", "-10")), "10% less damage", "a Weaken");
+        assert.equal(describeBonus(row("multiplier", "20 * @self.stacks.charge", { conditions: "ability:tag:spell, area:line" })), "(20 * @self.stacks.charge)% more damage on spells, on line areas");
         const trigger = describeTrigger({ event: "hit", action: "restore", value: "5", type: "stamina", conditions: "", chance: 0, oncePer: "", consume: false, check: "", effect: "" });
         assert.equal(trigger, "You hit: restore 5 stamina");
     }

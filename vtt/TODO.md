@@ -32,9 +32,6 @@ unautomated abilities and passives with their rulebook text.
 
 - **Stacks**: the "Add stacks" and "Remove stacks" actions have no undo (re-applying a stacking effect does), and the
   effect config has no field to set an effect's stack count by hand (it's `flags.barbs.stacks`).
-- **Power Spike**: the 50 ft range isn't checked, and only buffs from abilities can be spiked (hand-made and item
-  buffs have nothing to rebuild from; a generic "scale this effect's numbers" would be the fallback, with the usual
-  risk of scaling things that shouldn't).
 - **Two clients as the same GM** (two tabs, or two machines logged in as Gamemaster) both run core's turn events, so
   start/end-of-turn triggers, DoTs, and auras happen twice. Core has the same problem; worth a warning on login.
 - **Rulings to confirm on stacking**: re-applying a stacking effect from the same source restarts the whole stack's
