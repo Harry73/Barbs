@@ -32,9 +32,6 @@ unautomated abilities and passives with their rulebook text.
 
 - **Stacks**: the "Add stacks" and "Remove stacks" actions have no undo (re-applying a stacking effect does), and the
   effect config has no field to set an effect's stack count by hand (it's `flags.barbs.stacks`).
-- **Shrapnel Shot rulings to confirm**: a kill splashes the full damage taken whether or not the target was Spotted
-  (the text's "instead" could also mean only when Spotted); "damage taken" is the whole hit after defenses, not capped
-  at the health the target had left; half rounds down.
 - **Vastwood Sovereignty rerolls**: crit, Evasion, Condition Resist, and chance rolls aren't offered (rerolling them
   would change whether something happens, not just how much); a death save wants to roll low, so it isn't either. A
   card rerolled after it was applied doesn't change the damage already dealt (undo and apply again). Serrated Arrow's

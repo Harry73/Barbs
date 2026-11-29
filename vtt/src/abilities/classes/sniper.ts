@@ -112,15 +112,15 @@ export const AUTOMATION: Record<string, AbilityAutomation> = {
         attack: strike("6d8"),
         // "If the target is Spotted, this ability deals half as much damage taken by the target to all enemies within
         // 20 ft of the target. If the target was killed by the initial hit, ... damage equal to the damage taken ...
-        // instead." Once the hit lands: every type it took splashes (half, rounded down, or all of it), as a card for
-        // those enemies to Apply with their own defenses.
+        // instead." Only a Spotted target splashes. Once the hit lands, every type it took splashes, half (rounded to
+        // the nearest) or all of it on a kill, as a card for those enemies to Apply with their own defenses. "Damage
+        // taken" is the whole hit after the target's defenses, even past the health it had left.
         afterDamage: async ({ caster, target, token, taken, downed, sourceName }) => {
-            const spotted = target.statuses.has("spotted");
-            if (!token || !(downed || spotted)) return;
+            if (!token || !target.statuses.has("spotted")) return;
             const factor = downed ? 1 : 0.5;
             const hits = Object.fromEntries(
                 Object.entries(taken)
-                    .map(([type, amount]) => [type, Math.floor((amount ?? 0) * factor)])
+                    .map(([type, amount]) => [type, Math.round((amount ?? 0) * factor)])
                     .filter(([, amount]) => (amount as number) > 0),
             ) as Partial<Record<DamageKey, number>>;
             const near = enemiesNear(token, caster, 20);

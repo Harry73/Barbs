@@ -1015,7 +1015,7 @@ test("Vastwood Sovereignty: a Major Action for an hour, bigger dice, skill modif
     await until(() => health(enemy1) === hp - after, `Apply deals the rerolled ${after} (dealt ${hp - health(enemy1)})`);
 });
 
-test("Shrapnel Shot: a Spotted target's damage taken splashes at half, all of it on a kill, none otherwise", async ({ caster, enemy1, enemy2, tokens }) => {
+test("Shrapnel Shot: a Spotted target's damage taken splashes at half, all of it on a kill; none unless Spotted", async ({ caster, enemy1, enemy2, tokens }) => {
     await equip(caster, "Test Bow", "mainHand", bowSystem("10"));
     const shot = await learn(caster, "Sniper", "Shrapnel Shot");
     // Enemy 1 has a little armor, so what it takes is less than what was rolled (but always at least 3: 6d8 is 6+);
@@ -1043,21 +1043,27 @@ test("Shrapnel Shot: a Spotted target's damage taken splashes at half, all of it
     r = await fire();
     const half = await until(() => shrapnel(r.t0)[0], "the shrapnel card");
     const flags = half.getFlag("barbs", "card");
-    equal(sum(flags.damage.hits[0]), Math.floor(r.took / 2), `half of the ${r.took} Enemy 1 took`);
+    equal(sum(flags.damage.hits[0]), Math.round(r.took / 2), `half of the ${r.took} Enemy 1 took, rounded to the nearest`);
     equal(JSON.stringify(flags.targets), JSON.stringify([tokens.enemy2.document.uuid]), "just Enemy 2, within 20 ft of Enemy 1");
     const t1 = Date.now();
     await click(half, "applyAll");
     await until(() => game.messages.contents.some((m) => m.timestamp >= t1 && m.getFlag("barbs", "undo")?.actorUuid === enemy2.uuid), "Enemy 2 hit by shrapnel");
-    equal(r.e2 - health(enemy2), Math.max(0, Math.floor(r.took / 2) - 1), "less Enemy 2's own AC");
+    equal(r.e2 - health(enemy2), Math.max(0, Math.round(r.took / 2) - 1), "less Enemy 2's own AC");
 
-    // A kill: all of it (Spotted or not).
-    await enemy1.toggleStatusEffect("spotted", { active: false });
+    // A Spotted kill: all of it, even past the health it had left.
     await enemy1.update({ "system.resources.health.value": 1 });
     r = await fire();
     const full = await until(() => shrapnel(r.t0)[0], "the shrapnel card on a kill");
     assert(enemy1.statuses.has("downed"), "Enemy 1 went down");
     const dealt = sum(game.messages.get(full.id).getFlag("barbs", "card").damage.hits[0]);
     assert(dealt > 1, `the full damage it took, not just its last 1 health (${dealt})`);
+
+    // A kill without Spotted: nothing.
+    await enemy1.toggleStatusEffect("downed", { active: false });
+    await enemy1.toggleStatusEffect("spotted", { active: false });
+    await enemy1.update({ "system.resources.health.value": 1 });
+    r = await fire();
+    equal(shrapnel(r.t0).length, 0, "no shrapnel from an unspotted kill");
 });
 
 /* ---------- Runner ---------- */
