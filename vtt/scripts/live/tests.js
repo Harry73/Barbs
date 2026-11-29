@@ -930,6 +930,16 @@ test("effects panel: hovering an effect says what it does", async ({ caster, tok
     assert(arcTip.includes("<li>Additional 2d8 air magic damage for bow attacks</li>"), `Arc of Air's tooltip: ${arcTip}`);
     const walkTip = await until(async () => ((await tip("Moonwalk")).includes("+30") ? tip("Moonwalk") : null), "Moonwalk at 3 stacks");
     assert(/Movement Speed \+30/.test(walkTip), `Moonwalk's tooltip shows the stacked total: ${walkTip}`);
+
+    // Formulas are worked out at the current stacks, and bookkeeping (its button, ending concentration) isn't listed.
+    const shooter = await learn(caster, "Sniper", "Analytical Shooter");
+    await withChoices({ concentrate: true }, () => caster.useAbility(shooter));
+    const aimed = await until(() => caster.effects.find((e) => e.name.startsWith("Analytical Shooter")), "Analytical Shooter");
+    await aimed.setFlag("barbs", "stacks", 2);
+    const shotTip = await until(async () => ((await tip(aimed.name)).includes("+40%") ? tip(aimed.name) : null), "Analytical Shooter at 2 stacks");
+    assert(shotTip.includes("<li>+40% crit chance for ranged weapon attacks</li>"), `20 + 10 × 2: ${shotTip}`);
+    assert(shotTip.includes("<li>+100% crit damage for ranged weapon attacks</li>"), `50 + 25 × 2: ${shotTip}`);
+    assert(!/@effect|end the concentration|Button:/.test(shotTip), `no formulas or bookkeeping lines: ${shotTip}`);
 });
 
 /* ---------- Runner ---------- */

@@ -114,8 +114,10 @@ name, class, or tag. The Abilities and Inventory tabs are for adding, removing, 
 
 The **effects panel** in the top right shows the selected token's effects (or your character's): green border for
 buffs, red for conditions, remaining duration as a badge. Hovering one says what it does, a line per bonus,
-trigger, button, and aura ("Additional 2d8 air magic damage for bow attacks", "Movement Speed +30" for three stacks
-of Moonwalk), from `describeEffect` in `src/effects/bonuses.ts`, which item sheets use too. Left-click to edit,
+trigger, and aura ("Additional 2d8 air magic damage for bow attacks", "Movement Speed +30" for three stacks of
+Moonwalk), from `describeEffect` in `src/effects/bonuses.ts`, which item sheets use too. Formulas are worked out for
+the bearer as things stand (Analytical Shooter at 2 stacks: "+40% crit chance"); ones that need a target stay
+formulas. Action buttons (on the Actions tab already) and "end the concentration" triggers aren't listed. Left-click to edit,
 right-click to remove. Effects that come from equipped items can't be removed there; unequip the item.
 
 **Hands.** Physical abilities use the main-hand weapon: its scaling, its effects, and its type for checks like "your

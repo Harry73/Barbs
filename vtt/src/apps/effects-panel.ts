@@ -3,7 +3,8 @@
  * PF2e's effects panel. Hover for details, left-click to open an effect, right-click to remove it.
  */
 import { SYSTEM_ID } from "../config.ts";
-import { stacksOf, type BarbsEffectModel } from "../data/effect.ts";
+import { effectFormulaData, stacksOf, type BarbsEffectModel } from "../data/effect.ts";
+import { actorData } from "../rules/roll-options.ts";
 import { describeEffect } from "../effects/bonuses.ts";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
@@ -72,7 +73,7 @@ export class EffectsPanel extends HandlebarsApplicationMixin(ApplicationV2) {
                 system.singleUse ? "<p>Single use: consumed by your next matching roll.</p>" : "",
                 // What it does, in words ("Additional 2d8 air magic damage for bow attacks"), then its own text.
                 ((lines) => (lines.length ? `<ul class="barbs-effect-lines">${lines.map((l) => `<li>${escape(l)}</li>`).join("")}</ul>` : ""))(
-                    describeEffect(effect as never),
+                    describeEffect(effect as never, { ...(actor?.getRollData() ?? {}), self: actorData(actor), ...effectFormulaData(effect) }),
                 ),
                 effect.description ?? "",
                 effect.isOwner && !source ? "<p class=\"hint\">Left-click to edit, right-click to remove.</p>" : "",

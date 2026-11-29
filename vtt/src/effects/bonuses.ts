@@ -73,17 +73,27 @@ function typeWords(type: string | undefined): string {
     return (ELEMENTS as readonly string[]).includes(type) ? `${type} magic` : type;
 }
 
-/** "2d8", "20", or a formula in brackets; plain arithmetic (a stacked "(-10) * 2") is worked out. */
-function amount(value: string): string {
+/** Formula data to work values out with (the bearer's roll data, @self, @effect.stacks), when there is some. */
+type FormulaData = Record<string, unknown> | undefined;
+
+/**
+ * "2d8", "20", or a formula in brackets. With formula data, `@` values are filled in and the arithmetic worked out
+ * (Analytical Shooter's `min(100, 20 + 10 * @effect.stacks)` at 2 stacks is 40); plain arithmetic like a stacked
+ * "(-10) * 2" is worked out either way. Dice stay dice, and a formula that needs what isn't known yet (`@target`,
+ * only known on Apply) stays a formula.
+ */
+function amount(value: string, data?: FormulaData): string {
     const v = value.trim();
-    if (/^[\d\s+\-*/().]+$/.test(v) && /[*/+()]|\d\s*-/.test(v)) {
+    if (/^-?[\d.]+$/.test(v) || /^\d*d\d+$/i.test(v)) return v;
+    const filled = data && v.includes("@") ? Roll.replaceFormulaData(v, data) : v;
+    if (!filled.includes("@") && !/\d*d\d/i.test(filled)) {
         try {
-            return String(Math.round(Number(Roll.safeEval(v)) * 10) / 10);
+            return String(Math.round(Number(Roll.safeEval(filled)) * 10) / 10);
         } catch {
-            return v;
+            // Not something to work out here.
         }
     }
-    return /^-?[\d.]+$/.test(v) || /^\d*d\d+$/i.test(v) ? v : `(${v})`;
+    return `(${v})`;
 }
 
 /** Which attacks a row is for: "for bow attacks", "on spells". */
@@ -118,16 +128,16 @@ function conditionWords(conditions: string | undefined): string[] {
  * One bonus row as a sentence, with its limits: "Additional 2d8 air magic damage for bow attacks", "20% more damage
  * against demons". `scope` is where the effect applies from outside the row ("attacks with Longbow", "next roll only").
  */
-export function describeBonus(m: RollModifierData, scope: string[] = []): string {
-    const line = describeRow(m);
+export function describeBonus(m: RollModifierData, scope: string[] = [], data?: FormulaData): string {
+    const line = describeRow(m, data);
     return scope.length ? `${line}, ${scope.join(", ")}` : line;
 }
 
-function describeRow(m: RollModifierData): string {
+function describeRow(m: RollModifierData, data?: FormulaData): string {
     const value = String(m.value ?? "").trim();
-    if (m.type === "stat") return statLine(m.key ?? "", amount(value));
+    if (m.type === "stat") return statLine(m.key ?? "", amount(value, data));
     if (m.type === "status") return statusLine(value, m);
-    const v = amount(value);
+    const v = amount(value, data);
     const n = Number(v);
     const abs = Number.isFinite(n) ? String(Math.abs(n)) : v;
     const type = typeWords(m.damageType);
@@ -178,23 +188,25 @@ function describeRow(m: RollModifierData): string {
 }
 
 /** A core change as a line ("Water vulnerability +20%"); stat changes read like stat bonus rows. */
-export function describeChange(change: { key: string; type?: string; value: unknown }): string {
-    const value = amount(String(change.value ?? ""));
+export function describeChange(change: { key: string; type?: string; value: unknown }, data?: FormulaData): string {
+    const value = amount(String(change.value ?? ""), data);
     if ((change.type ?? "add") !== "add") return `${change.key.replace(/^system\./, "")} ${change.type} ${value}`;
     return statLine(change.key, value);
 }
 
-/** What an effect does, a line per thing: its stats and bonuses, triggers, buttons, and aura. */
+/**
+ * What an effect does, a line per thing: its stats and bonuses, triggers, and aura. Bookkeeping that says nothing
+ * about the effect itself is left out: action buttons (they're on the Actions tab) and "end the concentration".
+ * With `data`, formulas are worked out for the bearer as things stand.
+ */
 export function describeEffect(effect: {
     changes?: { key: string; type?: string; value: unknown }[];
     system: { modifiers?: RollModifierData[]; triggers?: TriggerData[]; pulse?: { formula?: string; damageType?: string; radius?: number; affects?: string; when?: string; trueDamage?: boolean } };
-}): string[] {
+}, data?: FormulaData): string[] {
     const lines: string[] = [];
-    for (const c of effect.changes ?? []) lines.push(describeChange(c));
-    for (const m of effect.system.modifiers ?? []) if (m.type !== "stat") lines.push(describeBonus(m));
-    const triggers = effect.system.triggers ?? [];
-    for (const t of triggers) if (t.event !== "use") lines.push(describeTrigger(t));
-    for (const label of new Set(triggers.filter((t) => t.event === "use").map((t) => t.label))) if (label) lines.push(`Button: ${label}`);
+    for (const c of effect.changes ?? []) lines.push(describeChange(c, data));
+    for (const m of effect.system.modifiers ?? []) if (m.type !== "stat") lines.push(describeBonus(m, [], data));
+    for (const t of effect.system.triggers ?? []) if (t.event !== "use" && t.action !== "endConcentration") lines.push(describeTrigger(t));
     const pulse = effect.system.pulse;
     if (pulse?.formula) {
         const when = pulse.when === "end" ? "at the end of your turn" : pulse.when === "everyEnd" ? "at the end of every turn" : "at the start of your turn";
@@ -202,8 +214,8 @@ export function describeEffect(effect: {
         const where = `${who[0].toUpperCase()}${who.slice(1)} within ${pulse.radius ?? 0} ft`;
         lines.push(
             pulse.trueDamage
-                ? `${where} lose ${amount(pulse.formula)} health ${when}`
-                : `${where} take ${amount(pulse.formula)} ${typeWords(pulse.damageType) || "physical"} damage ${when}`,
+                ? `${where} lose ${amount(pulse.formula, data)} health ${when}`
+                : `${where} take ${amount(pulse.formula, data)} ${typeWords(pulse.damageType) || "physical"} damage ${when}`,
         );
     }
     return lines;
