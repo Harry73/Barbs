@@ -499,6 +499,32 @@ test("an unblockable attack is decided when it's rolled, and goes through a bloc
     equal(blocks().length, 1, "the block isn't used up");
 });
 
+test("Evasion: a landed hit's roll is an icon on the damage message; a dodge gets its own message", async ({ caster, enemy1, enemy2, tokens }) => {
+    const bow = await equip(caster, "Bow", "mainHand", weaponSys("bow"));
+    await enemy1.update({ "system.overrides.evasion": 0 });
+    await enemy2.update({ "system.overrides.evasion": 100 });
+    for (const [token, actor, dodges] of [[tokens.enemy1, enemy1, false], [tokens.enemy2, enemy2, true]]) {
+        target(token);
+        const t0 = Date.now();
+        await caster.weaponAttack(bow);
+        const card = await latestCard("Bow", t0);
+        const before = health(actor);
+        await click(card, "applyAll", { shift: false });
+        await sleep(600);
+        const msg = game.messages.contents.filter((m) => m.timestamp >= t0 && m.id !== card.id).at(-1);
+        const icon = new DOMParser().parseFromString(msg?.content ?? "", "text/html").querySelector(".roll-property");
+        if (dodges) {
+            equal(health(actor), before, `${actor.name} (100% Evasion) takes nothing`);
+            assert(/dodges/.test(msg?.content ?? ""), `${actor.name}'s message says it dodged`);
+            assert(/needs 1\+/.test(msg?.content ?? ""), "and shows the roll's threshold");
+        } else {
+            equal(before - health(actor), 10, `${actor.name} (0% Evasion) takes the hit`);
+            assert(icon && /Evasion 0%/.test(icon.dataset.tooltip ?? ""), "the damage message has the Evasion icon");
+            assert(icon.classList.contains("muted"), "dimmed, since the hit landed");
+        }
+    }
+});
+
 /* ---------- Runner ---------- */
 
 async function runTests(filter) {

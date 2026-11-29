@@ -13,6 +13,7 @@ import { incomingTotal, type AttackContext } from "./incoming.ts";
 import { concentrationMarkers } from "../concentration.ts";
 import { esc } from "../chat/html.ts";
 import { chanceCameUp, chanceThreshold } from "../rules/damage-math.ts";
+import { describeEvasion, type EvasionRoll } from "../chat/evasion.ts";
 
 /* -------------------------------------------- */
 /*  Durations                                   */
@@ -287,6 +288,16 @@ async function updateHealth(target: Actor.Implementation, amount: number): Promi
     return { notes, undo };
 }
 
+/**
+ * The target's Evasion roll, as a small icon like the attack card's roll properties: dimmed when every hit landed,
+ * outlined when some were dodged, with the roll on hover. (Dodging every hit posts a "dodges" message instead.)
+ */
+function evasionIcon(evasion: EvasionRoll | undefined): string {
+    if (!evasion) return "";
+    const tone = evasion.dodged.some(Boolean) ? "success" : "muted";
+    return `<div class="roll-properties"><span class="roll-property ${tone}" data-tooltip="${esc(describeEvasion(evasion))}"><i class="fa-solid fa-person-running"></i></span></div>`;
+}
+
 async function postHealthMessage(target: Actor.Implementation, html: string, undo: UndoRecord): Promise<void> {
     await ChatMessage.create({
         speaker: ChatMessage.getSpeaker({ actor: target as Actor.Stored }),
@@ -313,6 +324,7 @@ export async function applyDamageToActor(
         acReduction = 0,
         lifesteal,
         notes: extraNotes = [],
+        evasion,
         attackContext,
         triggerDepth = 0,
         attackerUuid,
@@ -323,8 +335,10 @@ export async function applyDamageToActor(
         unblockableChance?: number;
         acReduction?: number;
         lifesteal?: { percent: number; attackerUuid: string };
-        /** Lines to add to the damage message (the card's Evasion roll for a partly dodged attack). */
+        /** Lines to add to the damage message. */
         notes?: string[];
+        /** The target's Evasion roll against the attack: an icon on the message, the roll on hover. */
+        evasion?: EvasionRoll;
         /** Who's attacking and the attack's facts, for the defender's "incoming" modifiers. */
         attackContext?: AttackContext;
         /** For damage dealt by a trigger: how deep the trigger chain is (see triggers/index.ts). */
@@ -456,6 +470,7 @@ export async function applyDamageToActor(
     await postHealthMessage(
         target,
         `<p>${esc(target.name)} takes <strong>${total}</strong> damage${sourceName ? ` from ${esc(sourceName)}` : ""}${scaleNote}.</p>` +
+            evasionIcon(evasion) +
             `<ul>${rows.join("")}</ul>${notes.map((n) => `<p>${n}</p>`).join("")}`,
         undo,
     );

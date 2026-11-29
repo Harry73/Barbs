@@ -38,6 +38,7 @@ import { incomingTotal, type AttackContext } from "../effects/incoming.ts";
 import { requestOnActor, requestUndo } from "../socket.ts";
 import { hideUndoIfNotAllowed, UNDO_BUTTON, type UndoRecord } from "./undo.ts";
 import { esc } from "./html.ts";
+import { describeEvasion, type EvasionRoll } from "./evasion.ts";
 
 export interface CardFlags {
     actorUuid: string;
@@ -404,35 +405,37 @@ function resolveTargets(flags: CardFlags): Target[] {
  *
  * TODO: confirm the ruling that multi-hit attacks roll Evasion once per hit, not once for the whole attack.
  */
-async function rollEvasion(flags: CardFlags, target: Target, hitCount: number, skip: boolean): Promise<{ dodged: boolean[]; note?: string }> {
+async function rollEvasion(flags: CardFlags, target: Target, hitCount: number, skip: boolean): Promise<{ dodged: boolean[]; evasion?: EvasionRoll }> {
     const damage = flags.damage;
     const none = { dodged: Array(hitCount).fill(false) as boolean[] };
     if (!damage?.evadable || skip || damage.trueDamage) return none;
     if (damage.cannotMissAgainst && target.actor.statuses.has(damage.cannotMissAgainst)) return none;
     // The defender's own conditional Evasion ("+40% against attackers more than 30 ft away") counts too.
     const attacker = (await fromUuid(flags.actorUuid)) as Actor.Implementation | null;
-    const evasion =
+    const base =
         (target.actor.system as unknown as CreatureModel).derived.stats.evasion.value +
         incomingTotal(target.actor, "incomingEvasion", attacker, attackContext(flags)).total;
     const penalty = (damage.accuracy ?? 0) + (damage.evasionReduction ?? 0);
-    const chance = Math.max(0, evasion - penalty);
-    const rolls: number[] = [];
-    for (let i = 0; i < hitCount; i++) rolls.push((await new Roll("1d100").evaluate()).total ?? 0);
+    const chance = Math.max(0, base - penalty);
+    const dice: Roll[] = [];
+    for (let i = 0; i < hitCount; i++) dice.push((await new Roll("1d100").evaluate()) as unknown as Roll);
+    const rolls = dice.map((r) => r.total ?? 0);
     // Rolled high, like every percent chance: 30% Evasion dodges on 71+.
     const dodged = rolls.map((r) => chanceCameUp(r, chance));
-    const against = `${chance}% Evasion (needs ${chanceThreshold(chance)}+)${penalty ? `, ${evasion}% − ${penalty}% from the attack` : ""}`;
+    const evasion: EvasionRoll = { chance, threshold: chanceThreshold(chance), base, penalty, rolls, dodged };
     if (dodged.every(Boolean)) {
+        // Dodged outright: no damage message, so say so here, with the dice.
         await ChatMessage.create({
             speaker: ChatMessage.getSpeaker({ actor: target.actor as Actor.Stored }),
-            content: `<div class="barbs-chat-card"><p><strong>${esc(target.actor.name)} dodges</strong> ${esc(flags.sourceName)}: rolled ${rolls.join(", ")} against ${against}.</p></div>`,
+            content:
+                `<div class="barbs-chat-card dodged-card"><p><i class="fa-solid fa-person-running"></i> <strong>${esc(target.actor.name)} dodges</strong> ${esc(flags.sourceName)}.</p>` +
+                `<p class="card-note">${esc(describeEvasion(evasion))}</p></div>`,
+            rolls: dice,
         } as never);
-        return { dodged };
     }
-    const note = dodged.some(Boolean)
-        ? `${against}: ${rolls.map((r, i) => `hit ${i + 1} ${dodged[i] ? "dodged" : "landed"} (${r})`).join(", ")}.`
-        : `${against}: rolled ${rolls.join(", ")}, didn't dodge.`;
-    return { dodged, note };
+    return { dodged, evasion };
 }
+
 
 /** What a defender sees of this card's attack, for their "incoming" modifiers. */
 function attackContext(flags: CardFlags): AttackContext {
@@ -550,7 +553,7 @@ async function damageTarget(
     if (evasion.dodged.every(Boolean)) return false;
     hits = hits.map((hit, i) => (evasion.dodged[i] ? {} : hit));
     // Lethality that only applies to some targets (Banishing Bolt against demons), rolled per landed hit.
-    const notes = evasion.note ? [evasion.note] : [];
+    const notes: string[] = [];
     for (const m of conditionalMods.filter((x) => x.kind === "lethality")) {
         const rolls: number[] = [];
         for (let i = 0; i < hits.length; i++) if (!evasion.dodged[i]) rolls.push((await new Roll("1d100").evaluate()).total ?? 101);
@@ -572,6 +575,7 @@ async function damageTarget(
             acReduction: damage.acReduction,
             lifesteal: damage.lifesteal ? { percent: damage.lifesteal, attackerUuid: flags.actorUuid } : undefined,
             notes: notes.length ? notes : undefined,
+            evasion: evasion.evasion,
             attackContext: attackContext(flags),
         });
     }
