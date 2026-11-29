@@ -491,6 +491,74 @@
   width: 100%;
 }
 
+/* Triggers and action buttons: two lines each ("when / if / limits", then "do / value / effect"), labelled fields. */
+.barbs .barbs-trigger-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+/* Each trigger is its own box, so one ends visibly before the next begins. */
+.barbs .barbs-trigger {
+  margin: 0.5rem 0;
+  padding: 0.45rem 0.5rem 0.55rem;
+  border: 1px solid var(--barbs-border);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.035);
+}
+.barbs .barbs-trigger-line {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+.barbs .barbs-trigger-line + .barbs-trigger-line {
+  margin-top: 0.25rem;
+  padding-left: 1.25rem;
+}
+.barbs .barbs-field {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 8rem;
+  min-width: 0;
+  gap: 0.1rem;
+}
+.barbs .barbs-field > span:first-child {
+  font-size: 0.75em;
+  opacity: 0.7;
+}
+.barbs .barbs-field--wide {
+  flex: 2.5 1 14rem;
+}
+.barbs .barbs-field--narrow {
+  flex: 0.8 1 6rem;
+}
+.barbs .barbs-field--tiny {
+  flex: 0 0 3.5rem;
+  align-items: center;
+}
+.barbs .barbs-field input:not([type="checkbox"]),
+.barbs .barbs-field select {
+  width: 100%;
+}
+.barbs .barbs-effect-pick {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.barbs .barbs-effect-pick select {
+  flex: 1;
+}
+.barbs .barbs-trigger-delete {
+  flex: 0 0 auto;
+  padding-bottom: 0.35rem;
+}
+.barbs .barbs-trigger-list + .barbs-add {
+  display: inline-block;
+  margin: 0.35rem 0.25rem;
+}
+.barbs .barbs-field.muted {
+  opacity: 0.45;
+}
+
 /* Resizing the effect config grows its tabs, which scroll if they still don't fit. */
 .barbs.active-effect-config .window-content {
   overflow: hidden;

@@ -51,7 +51,7 @@ function syncTriggerRow(row: HTMLElement): void {
     const grants = GRANT_ACTIONS.has(action);
     // Removing stacks names its effect in the same column, but there's nothing to edit from there.
     const names = grants || action === "removeStacks";
-    const cell = row.querySelector<HTMLElement>("td.barbs-trigger-effect");
+    const cell = row.querySelector<HTMLElement>(".barbs-trigger-effect");
     if (!cell) return;
     cell.classList.toggle("muted", !names);
     for (const field of cell.querySelectorAll<HTMLSelectElement>("select")) field.disabled = !names;
@@ -233,7 +233,7 @@ export class BarbsEffectConfig extends ActiveEffectConfig {
             search.dataset.tooltip = hidden.value;
         }
 
-        for (const row of this.element.querySelectorAll<HTMLElement>("tr[data-trigger-index]")) {
+        for (const row of this.element.querySelectorAll<HTMLElement>("[data-trigger-index]")) {
             row.querySelector("select[name$='.action']")?.addEventListener("change", () => syncTriggerRow(row));
             syncTriggerRow(row);
         }
