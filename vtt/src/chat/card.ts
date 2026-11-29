@@ -21,6 +21,8 @@ import {
     type OnHitStatus,
 } from "../rolls/attack.ts";
 import {
+    chanceCameUp,
+    chanceThreshold,
     multiplierFor,
     poolsFromRecord,
     SELF_POOL,
@@ -202,9 +204,10 @@ function rollProperties(result: AttackResult | null): { icon: string; label: str
     }
     if (result.lethality) {
         const lethal = result.lethality.lethal.filter(Boolean).length;
+        const rolled = (result.lethality.rolls ?? []).join(", ");
         out.push({
             icon: "fa-solid fa-skull",
-            label: `Lethality ${result.lethality.chance}%: ${lethal ? `LETHAL${result.lethality.lethal.length > 1 ? ` (${lethal} of ${result.lethality.lethal.length} hits)` : ""}. The target dies instantly unless immune (players are).` : "not lethal"}`,
+            label: `Lethality ${result.lethality.chance}% (needs ${chanceThreshold(result.lethality.chance)}+)${rolled ? `: rolled ${rolled}` : ""}, ${lethal ? `LETHAL${result.lethality.lethal.length > 1 ? ` (${lethal} of ${result.lethality.lethal.length} hits)` : ""}. The target dies instantly unless immune (players are).` : "not lethal"}`,
             tone: lethal ? "bad" : "muted",
         });
     }
@@ -228,7 +231,7 @@ function conditionList(content: CardContent, flags: Omit<CardFlags, "targets">):
         // Chance-based ones that didn't land, so it's clear they were rolled.
         ...(content.result?.statusRolls ?? [])
             .filter((r) => !r.landed)
-            .map((r) => ({ name: r.name, img: "icons/svg/aura.svg", tooltip: `${r.chance}% chance (${r.source}): rolled ${r.roll}, didn't land`, missed: true })),
+            .map((r) => ({ name: r.name, img: "icons/svg/aura.svg", tooltip: `${r.chance}% chance (${r.source}, needs ${chanceThreshold(r.chance)}+): rolled ${r.roll}, didn't land`, missed: true })),
     ];
 }
 
@@ -550,8 +553,8 @@ async function damageTarget(
     for (const m of conditionalMods.filter((x) => x.kind === "lethality")) {
         const rolls: number[] = [];
         for (let i = 0; i < hits.length; i++) if (!evasion.dodged[i]) rolls.push((await new Roll("1d100").evaluate()).total ?? 101);
-        const lethal = rolls.some((r) => r <= m.percent);
-        notes.push(`${esc(m.source)}: ${m.percent}% Lethality, rolled ${rolls.join(", ")}${lethal ? ": <strong>LETHAL</strong> (dies unless immune; players are)" : ""}.`);
+        const lethal = rolls.some((r) => chanceCameUp(r, m.percent));
+        notes.push(`${esc(m.source)}: ${m.percent}% Lethality (needs ${chanceThreshold(m.percent)}+), rolled ${rolls.join(", ")}${lethal ? ": <strong>LETHAL</strong> (dies unless immune; players are)" : ""}.`);
     }
     // A reflected beam hits once per segment the target was on; "Apply as redirected" is one bounce.
     const redirectList = redirected ? [1] : segmentsFor(flags, target.tokenUuid) ?? [0];

@@ -7,6 +7,7 @@
 import { around, bleed, burst, cone, count, line, pick, poison, spell, square, stat, statPercent, status, strike, vulnerable } from "../helpers.ts";
 import type { DamageType } from "../../config.ts";
 import type { AbilityAutomation, EffectSpec, SummonSpec } from "../types.ts";
+import { chanceCameUp } from "../../rules/damage-math.ts";
 
 const immune = (types: ("all" | "magic" | DamageType)[], name = "Immunities"): EffectSpec => ({
     name,
@@ -134,7 +135,7 @@ export const SUMMONS: Record<string, AbilityAutomation> = {
                 rolls: { recharge: "1d100" },
                 area: cone(30),
                 attack: spell("10d8", "air", { scaling: "none" }),
-                notes: (ctx) => [ctx.rolls.recharge <= 33 ? "Breath recharges (33%)." : "Breath does not recharge this time."],
+                notes: (ctx) => [chanceCameUp(ctx.rolls.recharge, 33) ? "Breath recharges (33%)." : "Breath does not recharge this time."],
             },
         },
     },

@@ -141,6 +141,12 @@ try {
     assert.equal(math.finalDamage(27, 1.25, 2), 68);
     assert.equal(math.isCritRoll(91, 10), true);
     assert.equal(math.isCritRoll(90, 10), false);
+    // Every attacker's chance rolls high: 50% needs 51+, 25% needs 76+, 0% never comes up.
+    assert.equal(math.chanceThreshold(50), 51);
+    assert.equal(math.chanceCameUp(51, 50), true);
+    assert.equal(math.chanceCameUp(50, 50), false);
+    assert.equal(math.chanceCameUp(100, 0), false);
+    assert.equal(math.chanceCameUp(1, 100), true);
     assert.equal(math.isCritRoll(1, 150), true, "crit chance over 100 always crits");
 
     const defenses = { ac: 20, magicResist: 25, elementResist: { fire: 15 }, damageReduction: 10 };

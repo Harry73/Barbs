@@ -27,6 +27,7 @@ import { parsePredicate, testPredicate } from "../rules/predicate.ts";
 import { actorData, actorOptions, defenderOptions, distanceBetween, effectAppliesToAttack } from "../rules/roll-options.ts";
 import type { DamageKey } from "../rules/damage-math.ts";
 import { esc } from "../chat/html.ts";
+import { chanceCameUp } from "../rules/damage-math.ts";
 
 export const MAX_TRIGGER_DEPTH = 2;
 
@@ -112,8 +113,8 @@ export async function passesCheck(bearer: Actor.Implementation, effect: ActiveEf
 
 export async function passesChance(trigger: TriggerData): Promise<boolean> {
     if (!(trigger.chance > 0 && trigger.chance < 100)) return true;
-    const roll = (await new Roll("1d100").evaluate()).total ?? 101;
-    return roll <= trigger.chance;
+    const roll = (await new Roll("1d100").evaluate()).total ?? 0;
+    return chanceCameUp(roll, trigger.chance);
 }
 
 /** Remove a one-shot effect after its trigger fires (on whichever client may). */

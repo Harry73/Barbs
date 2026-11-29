@@ -28,6 +28,7 @@ import {
     spend,
 } from "../helpers.ts";
 import type { AbilityAutomation } from "../types.ts";
+import { chanceCameUp, chanceThreshold } from "../../rules/damage-math.ts";
 
 export const ELEMENTAL: Record<string, AbilityAutomation> = {
     /* ---------- Aeromancer ---------- */
@@ -356,12 +357,12 @@ export const ELEMENTAL: Record<string, AbilityAutomation> = {
         rolls: { extraDie: "1d100", ignoreMR: "1d100", noCounter: "1d100" },
         area: line(150),
         attack: (ctx) =>
-            spell(ctx.rolls.extraDie <= 50 ? "4d12 + 1d12" : "4d12", "lightning", { ignoreMR: ctx.rolls.ignoreMR <= 30 }),
+            spell(chanceCameUp(ctx.rolls.extraDie, 50) ? "4d12 + 1d12" : "4d12", "lightning", { ignoreMR: chanceCameUp(ctx.rolls.ignoreMR, 30) }),
         target: [status("paralyzed")],
         notes: (ctx) => [
-            ctx.rolls.extraDie <= 50 ? "Extra d12 lightning damage (50%)." : "No extra damage die.",
-            ctx.rolls.ignoreMR <= 30 ? "Ignores MR (30%)." : "Doesn't ignore MR.",
-            ctx.rolls.noCounter <= 20 ? "Can't be counterspelled (20%)." : "Can be counterspelled.",
+            chanceCameUp(ctx.rolls.extraDie, 50) ? "Extra d12 lightning damage (50%)." : "No extra damage die.",
+            chanceCameUp(ctx.rolls.ignoreMR, 30) ? "Ignores MR (30%)." : "Doesn't ignore MR.",
+            chanceCameUp(ctx.rolls.noCounter, 20) ? "Can't be counterspelled (20%)." : "Can be counterspelled.",
         ],
     },
     "Dynamancer/Spark Bolt": {
@@ -512,8 +513,8 @@ export const ELEMENTAL: Record<string, AbilityAutomation> = {
                     const chance = 20 + 20 * redirects;
                     const uniform = (globalThis as { CONFIG?: { Dice?: { randomUniform?: () => number } } }).CONFIG?.Dice?.randomUniform;
                     const roll = Math.ceil((uniform?.() ?? Math.random()) * 100);
-                    if (roll > chance) {
-                        globalThis.ui?.notifications?.info(`${target.name}: rolled ${roll} vs ${chance}%, no ${ice ? "Frozen" : "Stun"}.`);
+                    if (!chanceCameUp(roll, chance)) {
+                        globalThis.ui?.notifications?.info(`${target.name}: rolled ${roll}, needed ${chanceThreshold(chance)}+ (${chance}%), no ${ice ? "Frozen" : "Stun"}.`);
                         return null;
                     }
                     return ice ? status("frozen") : status("stunned", { duration: "end of target's next turn" });

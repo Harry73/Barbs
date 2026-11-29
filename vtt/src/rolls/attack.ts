@@ -18,6 +18,8 @@ import { effectFormulaData, type BarbsEffectModel, type RollModifierData } from 
 import type { CreatureModel } from "../data/actor/creature.ts";
 import type { EquipmentModel } from "../data/item/models.ts";
 import {
+    chanceCameUp,
+    chanceThreshold,
     finalDamage,
     isCritRoll,
     multiplierFor,
@@ -174,7 +176,7 @@ export interface AttackResult {
     /** "Can't miss": targets don't roll Evasion. */
     cannotMiss: boolean;
     /** Lethality: a hit that succeeds instantly kills the target. Null when the attack has none. */
-    lethality: { chance: number; lethal: boolean[] } | null;
+    lethality: { chance: number; lethal: boolean[]; rolls: number[] } | null;
     /** For this attack only: the target's AC is this much lower against its damage. */
     acReduction: number;
     /** For this attack only: the target's CR is this many points lower against its conditions. */
@@ -921,7 +923,7 @@ export class AttackBuilder {
         for (const { onHit, chance } of this.#chanceStatuses) {
             const roll = (await new Roll("1d100").evaluate()) as unknown as Roll;
             rolls.push(roll);
-            const landed = (roll.total ?? 101) <= chance;
+            const landed = chanceCameUp(roll.total ?? 0, chance);
             statusRolls.push({ name: onHit.name, source: onHit.source, chance, roll: roll.total ?? 0, landed });
             if (landed) this.#statuses.push(onHit);
         }
@@ -933,22 +935,23 @@ export class AttackBuilder {
         let unblockable: AttackResult["unblockable"] = null;
         if (damaging) {
             // Whether the attack can be blocked is part of the roll: decided now, once, not per target on Apply.
-            // Rolled high, like a crit, so it reads the same way on the card: a 40% chance needs 61+.
+            // Rolled high, like every attacker's chance (chanceCameUp): a 40% chance needs 61+.
             if (this.#unblockable >= 100) unblockable = { chance: 100, roll: null, threshold: 1, unblockable: true };
             else if (this.#unblockable > 0) {
                 const roll = (await new Roll("1d100").evaluate()) as unknown as Roll;
                 rolls.push(roll);
-                const threshold = 101 - this.#unblockable;
-                unblockable = { chance: this.#unblockable, roll: roll.total ?? 0, threshold, unblockable: (roll.total ?? 0) >= threshold };
+                unblockable = { chance: this.#unblockable, roll: roll.total ?? 0, threshold: chanceThreshold(this.#unblockable), unblockable: chanceCameUp(roll.total ?? 0, this.#unblockable) };
             }
             if (this.#lethality > 0) {
                 const lethal: boolean[] = [];
+                const lethalRolls: number[] = [];
                 for (let i = 0; i < results.length; i++) {
                     const roll = (await new Roll("1d100").evaluate()) as unknown as Roll;
                     rolls.push(roll);
-                    lethal.push((roll.total ?? 101) <= this.#lethality);
+                    lethalRolls.push(roll.total ?? 0);
+                    lethal.push(chanceCameUp(roll.total ?? 0, this.#lethality));
                 }
-                lethality = { chance: this.#lethality, lethal };
+                lethality = { chance: this.#lethality, lethal, rolls: lethalRolls };
             }
         }
 
