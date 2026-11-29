@@ -2,6 +2,7 @@ import type { HandRequirement } from "../rules/hands.ts";
 import type { EffectActionType, TriggerAction, TriggerEvent } from "../config.ts";
 import type { DamageType, EffectCategory, ModifierRollType, ModifierType } from "../config.ts";
 import type { AttackResult } from "../rolls/attack.ts";
+import type { DamageKey } from "../rules/damage-math.ts";
 import type { UseContext } from "./context.ts";
 
 /**
@@ -362,6 +363,18 @@ export interface AbilityAutomation {
      * string instead stops the cast with that message, before anything is paid.
      */
     targetChoices?: (caster: Actor.Implementation, targets: Actor.Implementation[]) => ChoiceSpec[] | string;
+    /**
+     * React to the damage the card dealt a target, once it's landed (Shrapnel Shot): what they took by type, after
+     * their defenses, and whether it put them down. Runs on whichever client applied the hit.
+     */
+    afterDamage?: (info: {
+        caster: Actor.Implementation;
+        target: Actor.Implementation;
+        token: TokenDocument.Implementation | null;
+        taken: Partial<Record<DamageKey, number>>;
+        downed: boolean;
+        sourceName: string;
+    }) => Promise<void>;
     /** Custom work once the ability is paid for (Power Spike's empowering). Its lines go on the card as notes. */
     run?: (ctx: UseContext) => Promise<string[]>;
     /** Reminders for the parts the system doesn't handle (dashes, forced movement, terrain, ...). */

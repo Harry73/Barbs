@@ -253,6 +253,22 @@ export async function postCard(
     } as never);
 }
 
+/**
+ * A card of damage that's already worked out (Shrapnel Shot's splash: what the target took), for the given tokens to
+ * Apply. Each still applies their own defenses: AC, MR, damage reduction, blocks. Not dodgeable: it's an area.
+ */
+export async function postDamageCard(
+    actor: Actor.Implementation,
+    content: CardContent,
+    hits: Partial<Record<DamageKey, number>>,
+    targets: string[],
+    sourceName: string,
+): Promise<void> {
+    // Its own targets, not whoever happens to be targeted when it's applied.
+    const flags = { actorUuid: actor.uuid ?? "", sourceName, fixedTargets: true, damage: { hits: [hits], penetration: {}, evadable: false } };
+    await postCard(actor, content, flags, undefined, { targets });
+}
+
 /** The card's HTML, from what it shows and its flags. */
 export async function cardHtml(content: CardContent, flags: Omit<CardFlags, "targets">, undo?: UndoRecord): Promise<string> {
     const result = content.result ?? null;
@@ -735,8 +751,14 @@ async function applyAll(flags: CardFlags, targets: Target[], { redirected = fals
             const r = onHitStatusRequest(flags, target, onHit, skipRolls);
             if (r) requests.push(r);
         }
-        // The damage and the conditions as one hit: one message for this target, one undo.
-        if (damages.length || requests.length) await requestOnActor(target.actor, "hit", { damages, effects: requests, sourceName: flags.sourceName });
+        // The damage and the conditions as one hit: one message for this target, one undo. An ability that reacts to
+        // what landed (Shrapnel Shot) rides along, since only the client applying it knows what the target took.
+        const key = flags.automationKey;
+        const followUp =
+            key && ABILITY_AUTOMATION[key]?.afterDamage
+                ? { automationKey: key, casterUuid: flags.actorUuid, tokenUuid: target.tokenUuid, sourceName: flags.sourceName }
+                : undefined;
+        if (damages.length || requests.length) await requestOnActor(target.actor, "hit", { damages, effects: requests, sourceName: flags.sourceName, followUp });
         await afterHit();
     }
 }

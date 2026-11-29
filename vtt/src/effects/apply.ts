@@ -559,6 +559,9 @@ export async function applyDamageToActor(
 
     const wasDowned = target.statuses.has(STATUS_DOWNED);
     const { notes: healthNotes, undo } = await updateHealth(target, total);
+    // What actually landed, by type, and whether it put them down: for abilities that react to it (Shrapnel Shot).
+    const taken = resolved ? resolved.taken : takenByType;
+    const downed = !wasDowned && target.statuses.has(STATUS_DOWNED);
     const notes = [...notes0, ...healthNotes];
     (undo.removedEffects ??= []).push(...blockUndo);
     // Concentrating creatures roll to keep it right away: DC twice the damage taken (see concentration.ts).
@@ -581,7 +584,7 @@ export async function applyDamageToActor(
         await postHealthMessage(target, html, undo);
         await after();
     }
-    return { html, undo, total, after };
+    return { html, undo, total, taken, downed, after };
 
     async function afterDamage(): Promise<void> {
     if (needsCheck) {
@@ -622,11 +625,34 @@ export async function applyDamageToActor(
     }
 }
 
+/**
+ * An ability that reacts to the damage its card dealt, once it's landed (Shrapnel Shot splashing what the target took).
+ * Sent with the hit; run on whichever client applied it, since only it knows what the target took.
+ */
+export interface DamageFollowUp {
+    automationKey: string;
+    casterUuid: string;
+    tokenUuid: string | null;
+    sourceName: string;
+}
+
+async function runFollowUp(f: DamageFollowUp, target: Actor.Implementation, taken: Partial<Record<DamageKey, number>>, downed: boolean): Promise<void> {
+    const { ABILITY_AUTOMATION } = await import("../abilities/catalog.ts");
+    const hook = ABILITY_AUTOMATION[f.automationKey]?.afterDamage;
+    const caster = (await fromUuid(f.casterUuid)) as Actor.Implementation | null;
+    const token = f.tokenUuid ? ((await fromUuid(f.tokenUuid)) as TokenDocument.Implementation | null) : null;
+    if (hook && caster) await hook({ caster, target, token, taken, downed, sourceName: f.sourceName });
+}
+
 /** What applying damage did: its message (when it wasn't posted), its undo, and what comes after it. */
 export interface DamageOutcome {
     html: string;
     undo: UndoRecord;
     total: number;
+    /** What the target took, by damage type, after defenses and "would take damage" triggers. */
+    taken: Partial<Record<DamageKey, number>>;
+    /** This damage put the target down. */
+    downed: boolean;
     /** Concentration checks, redirects, triggers, and lifesteal: run once the damage's message is out. */
     after: () => Promise<void>;
 }
@@ -638,18 +664,34 @@ export interface DamageOutcome {
  */
 export async function applyHit(
     target: Actor.Implementation,
-    { damages, effects, sourceName }: { damages: Parameters<typeof applyDamageToActor>[]; effects: { data: Record<string, unknown>; options: ApplyEffectOptions }[]; sourceName?: string },
+    {
+        damages,
+        effects,
+        sourceName,
+        followUp,
+    }: {
+        damages: Parameters<typeof applyDamageToActor>[];
+        effects: { data: Record<string, unknown>; options: ApplyEffectOptions }[];
+        sourceName?: string;
+        followUp?: DamageFollowUp;
+    },
 ): Promise<void> {
     let undo: UndoRecord = { actorUuid: target.uuid ?? "" };
     const parts: string[] = [];
     const afters: (() => Promise<void>)[] = [];
+    const taken: Partial<Record<DamageKey, number>> = {};
+    let downed = false;
     for (const args of damages) {
         const [t, hits, pen, src, scale, opts] = args;
         const d = await applyDamageToActor(t, hits, pen, src, scale, { ...opts, post: false });
         parts.push(d.html);
         undo = mergeUndo(undo, d.undo);
         afters.push(d.after);
+        for (const [type, amount] of Object.entries(d.taken)) taken[type as DamageKey] = (taken[type as DamageKey] ?? 0) + (amount ?? 0);
+        downed ||= d.downed;
     }
+    // The ability reacts to what landed (Shrapnel Shot's splash), here where the damage was worked out.
+    if (followUp && damages.length) afters.push(() => runFollowUp(followUp, target, taken, downed));
     const outcomes: EffectOutcome[] = [];
     for (const e of effects) {
         const o = await applyEffect(target, e.data, e.options);

@@ -24,6 +24,7 @@ import {
     applyShieldingToActor,
     replaceEffectOnActor,
     type ApplyEffectOptions,
+    type DamageFollowUp,
 } from "./effects/apply.ts";
 import { deleteExisting } from "./documents/delete-existing.ts";
 
@@ -65,6 +66,8 @@ export type Requests = {
         damages: Requests["damage"][];
         effects: { data: Record<string, unknown>; options: ApplyEffectOptions }[];
         sourceName?: string;
+        /** The ability reacts to what landed (see DamageFollowUp). */
+        followUp?: DamageFollowUp;
     };
 };
 type RequestType = keyof Requests;
@@ -145,7 +148,7 @@ async function perform<T extends RequestType>(actor: Actor.Implementation, type:
         }
         case "hit": {
             const p = payload as Requests["hit"];
-            await applyHit(actor, { damages: p.damages.map((d) => damageArgs(actor, d)), effects: p.effects, sourceName: p.sourceName });
+            await applyHit(actor, { damages: p.damages.map((d) => damageArgs(actor, d)), effects: p.effects, sourceName: p.sourceName, followUp: p.followUp });
             return;
         }
         case "healing": {

@@ -1,8 +1,31 @@
 /** Sniper abilities. See ../catalog.ts for conventions. */
 import { action, count, line, note, onHit, stat, status, strike, yesNo } from "../helpers.ts";
+import type { DamageKey } from "../../rules/damage-math.ts";
 import type { AbilityAutomation } from "../types.ts";
 
 const SPOTTING = { ...count("spotting", "Spotting stacks to expend"), resource: "spotting" };
+
+/**
+ * The tokens on the target's scene within `radius` ft of it on the other side from the caster (the target's own side
+ * when the caster has no token there), not counting the target. Measured on the scene's own grid, since the client
+ * applying the hit may be looking at another scene.
+ */
+function enemiesNear(target: TokenDocument.Implementation, caster: Actor.Implementation, radius: number): TokenDocument.Implementation[] {
+    const scene = target.parent as Scene.Implementation | null;
+    if (!scene) return [];
+    const center = (t: TokenDocument.Implementation) => ({
+        x: t.x + ((t.width ?? 1) * scene.grid.size) / 2,
+        y: t.y + ((t.height ?? 1) * scene.grid.size) / 2,
+    });
+    const casterToken = scene.tokens.find((t) => t.actor?.id === caster.id);
+    const { FRIENDLY, HOSTILE } = CONST.TOKEN_DISPOSITIONS;
+    const enemySide = casterToken ? (casterToken.disposition === FRIENDLY ? HOSTILE : casterToken.disposition === HOSTILE ? FRIENDLY : null) : target.disposition;
+    const grid = scene.grid as unknown as { measurePath(waypoints: object[]): { distance: number } };
+    return (scene.tokens.contents as TokenDocument.Implementation[]).filter(
+        (t) => t.id !== target.id && !!t.actor && (enemySide === null ? t.disposition !== casterToken?.disposition : t.disposition === enemySide) &&
+            grid.measurePath([center(target), center(t)]).distance <= radius + 0.01,
+    );
+}
 
 export const AUTOMATION: Record<string, AbilityAutomation> = {
     "Sniper/Distance Shooter": {
@@ -87,9 +110,36 @@ export const AUTOMATION: Record<string, AbilityAutomation> = {
     },
     "Sniper/Shrapnel Shot": {
         attack: strike("6d8"),
-        notes: [
-            "If the target is Spotted, enemies within 20 ft of it take half the damage it took. If it died, they take the full damage it took.",
-        ],
+        // "If the target is Spotted, this ability deals half as much damage taken by the target to all enemies within
+        // 20 ft of the target. If the target was killed by the initial hit, ... damage equal to the damage taken ...
+        // instead." Once the hit lands: every type it took splashes (half, rounded down, or all of it), as a card for
+        // those enemies to Apply with their own defenses.
+        afterDamage: async ({ caster, target, token, taken, downed, sourceName }) => {
+            const spotted = target.statuses.has("spotted");
+            if (!token || !(downed || spotted)) return;
+            const factor = downed ? 1 : 0.5;
+            const hits = Object.fromEntries(
+                Object.entries(taken)
+                    .map(([type, amount]) => [type, Math.floor((amount ?? 0) * factor)])
+                    .filter(([, amount]) => (amount as number) > 0),
+            ) as Partial<Record<DamageKey, number>>;
+            const near = enemiesNear(token, caster, 20);
+            if (!Object.keys(hits).length || !near.length) return;
+            const { postDamageCard } = await import("../../chat/card.ts");
+            const amounts = Object.entries(hits).map(([type, n]) => `${n} ${type}`).join(", ");
+            await postDamageCard(
+                caster,
+                {
+                    title: "Shrapnel",
+                    subtitle: `Shrapnel Shot · ${downed ? `${target.name} went down: all` : `${target.name} is Spotted: half`} of the damage it took`,
+                    img: "icons/skills/ranged/arrow-flying-broadhead-metal.webp",
+                    notes: [`${amounts} to each enemy within 20 ft of ${target.name}: ${near.map((t) => t.name).join(", ")}. Their own defenses apply.`],
+                },
+                hits,
+                near.map((t) => t.uuid ?? "").filter(Boolean),
+                `${sourceName} (shrapnel)`,
+            );
+        },
     },
     "Sniper/Evasive Maneuvers": {
         choices: [SPOTTING],

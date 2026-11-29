@@ -464,6 +464,7 @@ looked up by name when the ability is used, so characters that already own an ab
 | `notes` / `summarize` | Reminders for what isn't automated, and notes computed from the roll. |
 | `targetChoices` | Questions that depend on who's targeted, asked with the others; a string stops the cast with that message. |
 | `run` | Custom work once the ability is paid for; returns notes for the card. Power Spike uses both. |
+| `afterDamage` | React to what the card's damage did to a target once it's applied: what they took by type, after their defenses, and whether it put them down. Runs on whichever client applied the hit, which is the only one that knows. Shrapnel Shot posts its splash from it. |
 
 Any field can be a function of the use context (`ctx`): `ctx.choices`, `ctx.targets` (actors targeted), `ctx.buffs`
 (the caster's buff count), `ctx.rolls`, `ctx.result` (after the roll), and `ctx.scale()` / `ctx.dice()` for buff
