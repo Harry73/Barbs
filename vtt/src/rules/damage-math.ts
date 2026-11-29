@@ -118,6 +118,8 @@ export interface ReducedDamage {
     type: DamageKey;
     incoming: number;
     taken: number;
+    /** What changed it, in order, for the message's hover text: "−32 AC (40, 20% penetration)", "+20% vulnerable". */
+    steps: string[];
 }
 
 const clampPct = (v: number) => Math.clamp(v, 0, 100);
@@ -136,19 +138,30 @@ export function reduceDamage(
     for (const [type, amount] of Object.entries(incoming) as [DamageKey, number][]) {
         if (!amount || amount <= 0 || type === "healing") continue;
         const pen = penetration[type] ?? 0;
+        const steps: string[] = [];
         let reduced: number;
         if (type === "physical") {
             const ac = Math.max(0, defenses.ac) * (1 - clampPct(pen) / 100);
             reduced = Math.max(0, amount - ac);
+            if (ac > 0) steps.push(`−${Math.round(ac)} AC${pen ? ` (${Math.max(0, defenses.ac)} AC, ${clampPct(pen)}% penetration)` : ""}`);
+            else if (defenses.ac > 0 && pen) steps.push(`AC ignored (${clampPct(pen)}% penetration)`);
         } else if (type === "psychic") {
             reduced = amount;
         } else {
-            const mr = clampPct(defenses.magicResist + (defenses.elementResist[type] ?? 0) - pen);
+            const element = defenses.elementResist[type] ?? 0;
+            const mr = clampPct(defenses.magicResist + element - pen);
             reduced = amount * (1 - mr / 100);
+            const parts = [element ? `${defenses.magicResist}% MR + ${element}% ${type}` : "", pen ? `${pen}% penetration` : ""].filter(Boolean);
+            if (mr > 0) steps.push(`−${mr}% MR${parts.length ? ` (${parts.join(", ")})` : ""}`);
+            else if (defenses.magicResist + element > 0 && pen) steps.push(`MR ignored (${pen}% penetration)`);
         }
-        const vulnerable = 1 + vulnerabilityFor(type, defenses.vulnerability) / 100;
+        const vulnerability = vulnerabilityFor(type, defenses.vulnerability);
+        const vulnerable = 1 + vulnerability / 100;
+        if (vulnerability <= -100) steps.push("immune");
+        else if (vulnerability) steps.push(`${vulnerability > 0 ? "+" : "−"}${Math.abs(vulnerability)}% ${vulnerability > 0 ? "vulnerable" : "resistant"}`);
+        if (defenses.damageReduction) steps.push(`−${clampPct(defenses.damageReduction)}% damage reduction`);
         const taken = Math.max(0, Math.round(reduced * vulnerable * gdrFactor));
-        parts.push({ type, incoming: amount, taken });
+        parts.push({ type, incoming: amount, taken, steps });
     }
     return { parts, total: parts.reduce((sum, p) => sum + p.taken, 0) };
 }

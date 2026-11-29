@@ -4,11 +4,11 @@
  * These modify the target, which the clicking player often doesn't own, so callers go through `socket.ts` to run
  * them on a client that can (the target's owner or the GM).
  */
-import { STATUSES, SYSTEM_ID } from "../config.ts";
+import { DAMAGE_STYLES, STATUSES, SYSTEM_ID } from "../config.ts";
 import type { CreatureModel } from "../data/actor/creature.ts";
 import type { BarbsEffectModel } from "../data/effect.ts";
 import { isEmptyUndo, mergeUndo, snapshotEffect, UNDO_ROW, type RemovedEffect, type UndoRecord } from "../chat/undo.ts";
-import { applyHealthChange, reduceDamage, type DamageKey } from "../rules/damage-math.ts";
+import { applyHealthChange, reduceDamage, type DamageKey, type ReducedDamage } from "../rules/damage-math.ts";
 import { incomingTotal, type AttackContext } from "./incoming.ts";
 import { concentrationMarkers } from "../concentration.ts";
 import { esc } from "../chat/html.ts";
@@ -341,6 +341,27 @@ async function updateHealth(target: Actor.Implementation, amount: number): Promi
 }
 
 /**
+ * One hit's damage taken, like the attack card's hits: each type as a colored icon and number, the total on the right,
+ * and how each type got there on hover ("84 physical: −32 AC (40 AC, 20% penetration) → 52").
+ */
+function takenRow(parts: ReducedDamage[], label: string, showTotal: boolean): string {
+    const total = parts.reduce((sum, p) => sum + p.taken, 0);
+    const chips = parts.map((p) => {
+        const style = DAMAGE_STYLES[p.type] ?? { label: p.type, icon: "fa-solid fa-circle", color: "#666" };
+        const how = `${p.incoming} ${style.label.toLowerCase()}${p.steps.length ? `: ${p.steps.join(", ")}` : ", no reduction"} → ${p.taken}`;
+        return `<span class="hit-part" style="--type-color: ${style.color}" data-tooltip="${esc(how)}"><i class="${style.icon}"></i>${p.taken}</span>`;
+    });
+    return (
+        `<div class="card-hit taken-hit"><div class="hit-summary">` +
+        (label ? `<span class="hit-label">${esc(label)}</span>` : "") +
+        `<span class="hit-parts">${chips.join('<span class="plus">+</span>') || '<span class="hint">no damage</span>'}</span>` +
+        // One hit's total is the message's "takes N damage"; with several, each shows its own.
+        (showTotal ? `<span class="hit-total">${total}</span>` : "") +
+        `</div></div>`
+    );
+}
+
+/**
  * The target's Evasion roll, as a small icon like the attack card's roll properties: dimmed when every hit landed,
  * outlined when some were dodged, with the roll on hover. (Dodging every hit posts a "dodges" message instead.)
  */
@@ -479,7 +500,7 @@ export async function applyDamageToActor(
         // True damage ("drain", "loses health") skips every defense.
         const reduced = trueDamage
             ? {
-                  parts: Object.entries(scaled).map(([type, amount]) => ({ type: type as DamageKey, incoming: amount ?? 0, taken: amount ?? 0 })),
+                  parts: Object.entries(scaled).map(([type, amount]) => ({ type: type as DamageKey, incoming: amount ?? 0, taken: amount ?? 0, steps: ["ignores defenses"] })),
                   total: Object.values(scaled).reduce((a, b) => a + (b ?? 0), 0),
               }
             : reduceDamage(scaled, penetration, defenses);
@@ -488,8 +509,7 @@ export async function applyDamageToActor(
             incomingByType[p.type] = (incomingByType[p.type] ?? 0) + p.incoming;
             takenByType[p.type] = (takenByType[p.type] ?? 0) + p.taken;
         }
-        const parts = reduced.parts.map((p) => `${p.type} ${p.incoming} → <strong>${p.taken}</strong>`).join(", ");
-        rows.push(`<li>${hits.length > 1 ? `Hit ${index + 1}: ` : ""}${parts || "no damage"}</li>`);
+        rows.push(takenRow(reduced.parts, hits.length > 1 ? `Hit ${index + 1}` : "", hits.length > 1));
     });
 
     // "Would take damage" triggers get a say before health changes: Critical Condition survives at 1, Long Live The
@@ -529,7 +549,7 @@ export async function applyDamageToActor(
     const html =
         `<p>${esc(target.name)} takes <strong>${total}</strong> damage${sourceName ? ` from ${esc(sourceName)}` : ""}${scaleNote}.</p>` +
         evasionIcon(evasion) +
-        `<ul>${rows.join("")}</ul>${notes.map((n) => `<p>${n}</p>`).join("")}`;
+        `<div class="card-damage">${rows.join("")}</div>${notes.map((n) => `<p>${n}</p>`).join("")}`;
     const after = () => afterDamage();
     if (post) {
         await postHealthMessage(target, html, undo);

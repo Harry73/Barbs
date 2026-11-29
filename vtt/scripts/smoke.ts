@@ -125,6 +125,19 @@ try {
     // Same source adds (25 + 25), different sources multiply: 1.5 * 0.8 * 1.1.
     assert.equal(math.multiplierFor("fire", mults).toFixed(4), (1.5 * 0.8 * 1.1).toFixed(4));
     assert.equal(math.multiplierFor("physical", mults).toFixed(4), (1.25 * 0.8).toFixed(4), "allMagic skips physical");
+    // Damage taken explains itself per type: what each defense did, in order.
+    {
+        const r = math.reduceDamage(
+            { physical: 84, fire: 44, psychic: 10 },
+            { physical: 20 },
+            { ac: 40, magicResist: 30, elementResist: { fire: 20 }, damageReduction: 10, vulnerability: { fire: 20 } },
+        );
+        const byType = Object.fromEntries(r.parts.map((p: any) => [p.type, p]));
+        assert.deepEqual(byType.physical.steps, ["−32 AC (40 AC, 20% penetration)", "−10% damage reduction"]);
+        assert.equal(byType.physical.taken, Math.round((84 - 32) * 0.9));
+        assert.deepEqual(byType.fire.steps, ["−50% MR (30% MR + 20% fire)", "+20% vulnerable", "−10% damage reduction"]);
+        assert.deepEqual(byType.psychic.steps, ["−10% damage reduction"], "psychic ignores AC and MR");
+    }
     // Pools are characters: your passive and your gear add (+25 +25), an ally's pool and an enemy's Weaken multiply.
     const pools = new Map([["all", new Map([["self", 25], ["Actor.ally", 20], ["Actor.enemy", -10]])], ["physical", new Map([["self", 25]])]]);
     assert.equal(math.multiplierFor("physical", pools).toFixed(4), (1.5 * 1.2 * 0.9).toFixed(4));

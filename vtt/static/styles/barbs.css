@@ -561,6 +561,15 @@
   background: rgba(255, 255, 255, 0.35);
 }
 
+/* Damage taken (the damage message): the same rows as the attack card's hits, but nothing to expand. */
+.barbs-chat-card .card-hit.taken-hit {
+  cursor: default;
+}
+
+.barbs-chat-card .taken-hit .hit-part {
+  cursor: help;
+}
+
 .barbs-chat-card .card-hit.is-crit {
   border-color: #b20088;
   box-shadow: inset 0 0 0 1px #b20088;
