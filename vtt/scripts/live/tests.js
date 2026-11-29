@@ -667,6 +667,14 @@ test("chat: right-click an attack card for its roll facts", async ({ caster, tok
     }
 });
 
+test("stat bonus rows count once, however often the actor updates", async ({ caster }) => {
+    await caster.update({ "system.overrides.ac": 10 });
+    await caster.createEmbeddedDocuments("ActiveEffect", [{ name: "Plus Five", system: { modifiers: [{ type: "stat", key: "system.stats.ac.bonus", value: "5" }] } }]);
+    for (let i = 0; i < 3; i++) await caster.update({ "system.details.biography": `pass ${i}` });
+    caster.prepareData();
+    equal(caster.system.derived.stats.ac.value, 15, "10 AC + 5, not + 5 per update");
+});
+
 /* ---------- Runner ---------- */
 
 async function runTests(filter) {

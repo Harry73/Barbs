@@ -161,12 +161,17 @@ export class BarbsEffectModel extends foundry.data.ActiveEffectTypeDataModel {
      * "Stat" bonuses are always-on character stats, so they ride Foundry's own change engine: each becomes an "add"
      * change (formulas included, see BarbsActiveEffect) when the effect is prepared. That keeps one list of bonuses on
      * the Barbs tab, while stats still apply the way core changes do.
+     *
+     * An actor's update prepares its effects again without re-reading their data, so the rows added last time are
+     * still in the list: drop them first, or every update would count each stat bonus once more.
      */
     override prepareDerivedData(): void {
         super.prepareDerivedData?.();
-        const changes = (this as unknown as { changes: object[] }).changes;
+        const changes = (this as unknown as { changes: { barbsRow?: boolean }[] }).changes;
+        const kept = changes.filter((c) => !c.barbsRow);
+        changes.splice(0, changes.length, ...kept);
         for (const m of this.modifiers ?? []) {
-            if (m.type === "stat" && m.key && m.value !== "") changes.push({ key: m.key, type: "add", value: m.value, phase: "initial", priority: 20 });
+            if (m.type === "stat" && m.key && m.value !== "") changes.push({ key: m.key, type: "add", value: m.value, phase: "initial", priority: 20, barbsRow: true } as never);
         }
     }
 
