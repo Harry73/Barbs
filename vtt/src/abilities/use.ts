@@ -962,7 +962,8 @@ export async function weaponAttack(actor: Actor.Implementation, item: Item.Imple
     const targets = [...(game.user?.targets ?? [])].map((t) => t.actor).filter((a): a is Actor.Implementation => !!a);
     const builder = new AttackBuilder(actor, { rollType: "physical", weapon: item });
     builder.addWeapon();
-    builder.setFacts({ targets });
+    // The hand it's in, so `hand:off` conditions see an offhand weapon's basic attacks (not just abilities').
+    builder.setFacts({ targets, hand: weapon.slot === "offhand" ? "off" : "main" });
     builder.applyEffects().applyPassives({ targets, tags: [], abilityName: null, className: null, choices: {} });
     const result = await builder.evaluate();
     const { fireTriggers } = await import("../triggers/index.ts");
