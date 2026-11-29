@@ -168,7 +168,7 @@ export interface AttackResult {
      */
     unblockableChance: number;
     /** The unblockable chance and its roll, for the card. Null when the attack has none. */
-    unblockable: { chance: number; roll: number | null; unblockable: boolean } | null;
+    unblockable: { chance: number; roll: number | null; threshold: number; unblockable: boolean } | null;
     /** Chance-based on-hit statuses and how their rolls went (the ones that landed are in `statuses`). */
     statusRolls: { name: string; source: string; chance: number; roll: number; landed: boolean }[];
     /** "Can't miss": targets don't roll Evasion. */
@@ -933,11 +933,13 @@ export class AttackBuilder {
         let unblockable: AttackResult["unblockable"] = null;
         if (damaging) {
             // Whether the attack can be blocked is part of the roll: decided now, once, not per target on Apply.
-            if (this.#unblockable >= 100) unblockable = { chance: 100, roll: null, unblockable: true };
+            // Rolled high, like a crit, so it reads the same way on the card: a 40% chance needs 61+.
+            if (this.#unblockable >= 100) unblockable = { chance: 100, roll: null, threshold: 1, unblockable: true };
             else if (this.#unblockable > 0) {
                 const roll = (await new Roll("1d100").evaluate()) as unknown as Roll;
                 rolls.push(roll);
-                unblockable = { chance: this.#unblockable, roll: roll.total ?? 101, unblockable: (roll.total ?? 101) <= this.#unblockable };
+                const threshold = 101 - this.#unblockable;
+                unblockable = { chance: this.#unblockable, roll: roll.total ?? 0, threshold, unblockable: (roll.total ?? 0) >= threshold };
             }
             if (this.#lethality > 0) {
                 const lethal: boolean[] = [];

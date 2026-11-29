@@ -683,6 +683,12 @@
   border-color: #2b8a3e;
 }
 
+/* A chance that came up (unblockable): outlined, so it stands out without shouting. */
+.barbs-chat-card .roll-property.success {
+  border: 2px solid #2b8a3e;
+  color: #2b8a3e;
+}
+
 .barbs-chat-card .roll-property.bad {
   color: #fff;
   background: #c92a2a;

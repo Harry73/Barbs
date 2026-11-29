@@ -195,8 +195,9 @@ function rollProperties(result: AttackResult | null): { icon: string; label: str
         const u = result.unblockable;
         out.push({
             icon: "fa-solid fa-shield-slash",
-            label: u.roll === null ? "Unblockable" : `Unblockable chance ${u.chance}%: rolled ${u.roll}, ${u.unblockable ? "blocks don't apply" : "blocks apply"}`,
-            tone: u.unblockable ? undefined : "muted",
+            label: u.roll === null ? "Unblockable" : `Unblockable chance ${u.chance}% (needs ${u.threshold}+): rolled ${u.roll}, ${u.unblockable ? "blocks don't apply" : "blocks apply"}`,
+            // Outlined when the chance came up, dimmed when it didn't.
+            tone: u.roll === null ? undefined : u.unblockable ? "success" : "muted",
         });
     }
     if (result.lethality) {
