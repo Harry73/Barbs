@@ -630,16 +630,20 @@ export async function applyHit(
         outcomes.push(o);
         undo = mergeUndo(undo, o.undo);
     }
-    const chips = outcomes
-        .filter((o) => o.result === "applied" || o.result === "resisted" || o.result === "immune")
-        .map((o) => {
-            const tip = o.resist ? describeResist(o.resist, o.name) : o.result === "immune" ? `Immune to ${o.name}` : o.name;
-            const img = (o.effect?.img as string | undefined) ?? (effects.find((e) => String(e.data.name) === o.name)?.data.img as string | undefined) ?? "icons/svg/aura.svg";
-            return `<span class="condition-chip ${o.result === "applied" ? "" : "missed"}" data-tooltip="${esc(tip)}"><img src="${esc(img)}" alt="" />${esc(o.name)}</span>`;
-        });
+    const shown = outcomes.filter((o) => o.result !== "nothing to cleanse");
+    const chips = shown.map((o) => {
+        if (o.result === "cleansed") {
+            return `<span class="condition-chip" data-tooltip="${esc(`Cleansed ${(o.cleansedNames ?? []).join(", ")}`)}"><i class="fa-solid fa-hand-sparkles"></i>Cleansed ${esc((o.cleansedNames ?? []).join(", "))}</span>`;
+        }
+        const tip = o.resist ? describeResist(o.resist, o.name) : o.result === "immune" ? `Immune to ${o.name}` : o.name;
+        const img = (o.effect?.img as string | undefined) ?? (effects.find((e) => String(e.data.name) === o.name)?.data.img as string | undefined) ?? "icons/svg/aura.svg";
+        return `<span class="condition-chip ${o.result === "applied" ? "" : "missed"}" data-tooltip="${esc(tip)}"><img src="${esc(img)}" alt="" />${esc(o.name)}</span>`;
+    });
     if (!parts.length && !chips.length) return;
     const heading = parts.length ? "" : `<p>${esc(target.name)}${sourceName ? `: ${esc(sourceName)}` : ""}</p>`;
-    const conditions = chips.length ? `<div class="card-conditions"><span class="section-label">Conditions</span>${chips.join("")}</div>` : "";
+    // "Conditions" when that's all they are; a buff for an ally or a cleanse makes it "Effects".
+    const allConditions = effects.every((e) => foundry.utils.getProperty(e.data, "system.category") === "condition") && !shown.some((o) => o.result === "cleansed");
+    const conditions = chips.length ? `<div class="card-conditions"><span class="section-label">${allConditions ? "Conditions" : "Effects"}</span>${chips.join("")}</div>` : "";
     await postHealthMessage(target, heading + parts.join("") + conditions, undo, outcomes.flatMap((o) => (o.dice ? [o.dice] : [])));
     for (const after of afters) await after();
 }
