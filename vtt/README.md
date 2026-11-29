@@ -283,8 +283,7 @@ builds it the same way):
 - The staff's effect:
   - Bonuses: multiplier `20 * @self.stacks.charge` if `ability:tag:spell, ability:tag:attack`, and the same again if
     also `area:line` (40% per stack for lines). A held weapon's bonuses apply to spells too.
-  - Aura damage: `50 * @self.stacks.charge` physical, within 50 ft, enemies, end of every creature's turn, ignores
-    defenses.
+  - Aura damage: `50 * @self.stacks.charge` physical, within 50 ft, enemies, end of your turn, ignores defenses.
   - Triggers: end of your turn, if `!self:this-turn:ability:tag:spell`, grant Charge; you attack, if
     `ability:tag:spell, ability:tag:attack`, remove all stacks of Charge (after the roll, so the bonus counted them);
     combat ends: restore `20 * @self.stacks.charge` mana (before Charge goes with the combat).

@@ -744,7 +744,7 @@ async function chargeStaff(actor) {
         ],
     );
     const main = staff.effects.contents[0];
-    await main.update({ "system.pulse": { formula: "50 * @self.stacks.charge", damageType: "physical", radius: 50, affects: "enemies", when: "everyEnd", trueDamage: true } });
+    await main.update({ "system.pulse": { formula: "50 * @self.stacks.charge", damageType: "physical", radius: 50, affects: "enemies", when: "end", trueDamage: true } });
     await staff.createEmbeddedDocuments("ActiveEffect", [
         { name: "Charge", transfer: false, system: { template: true, endsWithCombat: true }, flags: { barbs: { maxStacks: 999 } } },
     ]);
@@ -806,7 +806,7 @@ test("Charge staff: stacks, spends, aura, button, and mana at the end", async ({
         equal(flags.targets.length, 2, "both enemies are within 50 ft");
         await endTurn();
         await endTurn();
-        equal(auras(t0).length, 3, "the aura goes off at the end of every creature's turn");
+        equal(auras(t0).length, 1, "the aura goes off at the end of the bearer's turn only");
 
         // 2. Cast an attack spell: it spends every Charge for +20% each, and this turn gives no Charge.
         target(tokens.enemy1);
