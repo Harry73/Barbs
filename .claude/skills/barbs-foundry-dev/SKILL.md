@@ -12,13 +12,13 @@ system. The user (Ian) is the only tester; he plays on Mac and on a Windows mach
 
 | What | Where |
 |---|---|
-| Repo | `/Users/ian.patel/go/src/github.com/DataDog/foundry/barbs` (remote `Harry73/Barbs`) |
+| Repo | `.` (remote `Harry73/Barbs`) |
 | The system | `vtt/` (run npm here). `src/` TypeScript, `static/` templates/CSS/system.json, `scripts/` tooling |
 | Rules source of truth | `rulebook/*.json` (abilities, classes, skills, conditions...). Follow it where Roll20 differs |
 | Old Roll20 API (reference) | `api_scripts/barbs.js`, `api_scripts/components.js` |
 | Foundry install (readable source) | `/Applications/Foundry Virtual Tabletop.app/Contents/Resources/app` (`client/`, `common/`) |
 | Foundry data | `~/Library/Application Support/FoundryVTT/Data`; test world `barbs-test1` |
-| PF2e checkout (design reference) | `/Users/ian.patel/go/src/github.com/DataDog/foundry/pf2e` |
+| PF2e checkout (design reference) | `../pf2e` |
 | What's not done | `vtt/TODO.md`; `npm run todo` lists unautomated abilities with their text |
 | Design notes | `vtt/README.md` is long and current: read the section for what you're touching |
 
